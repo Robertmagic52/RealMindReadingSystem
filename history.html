@@ -19,6 +19,7 @@
     <nav class="flex items-center gap-2 mb-10 border-b border-white/10 pb-4">
       <button id="nav-data-btn" onclick="switchMainView('data')" class="px-4 py-2 text-sm font-semibold rounded-lg transition bg-white/10 text-white">AI Summaries</button>
       <button id="nav-portal-btn" onclick="switchMainView('portal')" class="px-4 py-2 text-sm font-semibold rounded-lg transition text-slate-400 hover:text-white hover:bg-white/5">Portal Controller</button>
+      <button id="nav-settings-btn" onclick="switchMainView('settings')" class="px-4 py-2 text-sm font-semibold rounded-lg transition text-slate-400 hover:text-white hover:bg-white/5">Settings</button>
     </nav>
 
     <!-- ========================================== -->
@@ -79,6 +80,36 @@
         <button id="btn-save-portal" onclick="savePortalData(this)" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl py-4 shadow-lg shadow-indigo-900/20 transition active:scale-[0.98]">
           Save All Changes
         </button>
+      </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- VIEW 3: SETTINGS (NTFY NOTIFICATIONS)      -->
+    <!-- ========================================== -->
+    <div id="view-settings" class="hidden">
+      <header class="mb-8">
+        <h1 class="text-xl font-semibold tracking-tight text-white">Settings</h1>
+        <p class="text-xs text-slate-400 mt-1">Configure your ntfy notification topic for incoming spectator phone numbers.</p>
+      </header>
+
+      <div class="space-y-6 max-w-lg">
+        <div>
+          <label class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2 block">ntfy Push Notification</label>
+          <div class="bg-black/30 border border-white/10 rounded-xl p-4 space-y-2">
+            <label for="setting-ntfy-topic" class="text-[11px] text-slate-400 block">ntfy Topic or Full URL</label>
+            <input type="text" id="setting-ntfy-topic" placeholder="e.g. my-stage-cues or https://ntfy.sh/my-stage-cues" class="w-full bg-black/50 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-slate-200 font-mono focus:outline-none focus:border-indigo-500/50 transition">
+            <p class="text-[11px] text-slate-500">Enter just a topic name (uses <span class="font-mono text-slate-400">https://ntfy.sh/&lt;topic&gt;</span>) or a full self-hosted ntfy URL. Leave blank to disable.</p>
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-3">
+          <button id="btn-save-settings" onclick="saveSettingsData(this)" class="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl py-3.5 shadow-lg shadow-indigo-900/20 transition active:scale-[0.98]">
+            Save Settings
+          </button>
+          <button id="btn-test-ntfy" onclick="testNtfyNotification(this)" class="bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 text-sm font-semibold rounded-xl px-5 py-3.5 transition active:scale-[0.98]">
+            Send Test
+          </button>
+        </div>
       </div>
     </div>
 
@@ -164,6 +195,22 @@
             </div>
             <div id="field-messages" class="text-slate-200 text-xs font-mono whitespace-pre-wrap bg-black/50 p-3 rounded border border-white/5 max-h-32 overflow-y-auto"></div>
           </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="bg-black/40 border border-white/10 rounded-xl p-4">
+              <div class="flex justify-between items-center mb-1">
+                <span class="text-[11px] font-medium text-slate-400">Phone</span>
+                <button onclick="copyField(this, 'field-phone')" class="text-[10px] text-indigo-400 hover:underline">Copy</button>
+              </div>
+              <div id="field-phone" class="text-slate-200 text-xs font-mono truncate"></div>
+            </div>
+            <div class="bg-black/40 border border-white/10 rounded-xl p-4">
+              <div class="flex justify-between items-center mb-1">
+                <span class="text-[11px] font-medium text-slate-400">Device Name</span>
+                <button onclick="copyField(this, 'field-device-name')" class="text-[10px] text-indigo-400 hover:underline">Copy</button>
+              </div>
+              <div id="field-device-name" class="text-slate-200 text-xs font-mono truncate"></div>
+            </div>
+          </div>
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div class="bg-black/40 border border-white/10 rounded-xl p-4">
               <span class="text-[11px] font-medium text-slate-400 block mb-1">Hotspot</span>
@@ -191,7 +238,7 @@
       <div class="flex items-center justify-between px-6 py-4 border-b border-white/10 bg-black/20">
         <div>
           <h2 class="text-sm font-semibold text-white">Edit Spectator Intel</h2>
-          <p class="text-[11px] text-slate-400 mt-0.5">Updates API keys, dashboard card, and Inject V2 phone sync.</p>
+          <p class="text-[11px] text-slate-400 mt-0.5">Updates API keys, dashboard card, and ntfy phone notification.</p>
         </div>
         <button onclick="closeEditModal()" class="text-slate-400 hover:text-white text-xs px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 transition">Close</button>
       </div>
@@ -220,7 +267,7 @@
               <input id="edit_birthDayOfWeek" type="text" placeholder="e.g. Saturday" class="w-full bg-black/50 border border-white/10 rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-indigo-500/50">
             </div>
             <div>
-              <label class="text-[11px] text-slate-400 block mb-1">Phone (10 Digits — Auto-syncs Inject)</label>
+              <label class="text-[11px] text-slate-400 block mb-1">Phone (10 Digits — Auto-notifies ntfy)</label>
               <input id="edit_phone" type="text" oninput="autoReversePhone()" placeholder="e.g. 2035550194" class="w-full bg-black/50 border border-white/10 rounded-lg px-3 py-2 text-slate-200 font-mono focus:outline-none focus:border-indigo-500/50">
             </div>
             <div>
@@ -295,23 +342,23 @@
     // --- NAVIGATION LOGIC ---
     function switchMainView(view) {
       activeMainView = view;
-      const dataBtn = document.getElementById('nav-data-btn');
-      const portalBtn = document.getElementById('nav-portal-btn');
-      const dataView = document.getElementById('view-data');
-      const portalView = document.getElementById('view-portal');
+      const views = [
+        { key: 'data', btn: 'nav-data-btn', el: 'view-data' },
+        { key: 'portal', btn: 'nav-portal-btn', el: 'view-portal' },
+        { key: 'settings', btn: 'nav-settings-btn', el: 'view-settings' }
+      ];
 
-      if (view === 'data') {
-        dataBtn.className = "px-4 py-2 text-sm font-semibold rounded-lg transition bg-white/10 text-white";
-        portalBtn.className = "px-4 py-2 text-sm font-semibold rounded-lg transition text-slate-400 hover:text-white hover:bg-white/5";
-        dataView.classList.remove('hidden');
-        portalView.classList.add('hidden');
-      } else {
-        portalBtn.className = "px-4 py-2 text-sm font-semibold rounded-lg transition bg-white/10 text-white";
-        dataBtn.className = "px-4 py-2 text-sm font-semibold rounded-lg transition text-slate-400 hover:text-white hover:bg-white/5";
-        portalView.classList.remove('hidden');
-        dataView.classList.add('hidden');
-        loadPortalData();
-      }
+      const activeCls = "px-4 py-2 text-sm font-semibold rounded-lg transition bg-white/10 text-white";
+      const inactiveCls = "px-4 py-2 text-sm font-semibold rounded-lg transition text-slate-400 hover:text-white hover:bg-white/5";
+
+      views.forEach(v => {
+        const isTarget = v.key === view;
+        document.getElementById(v.btn).className = isTarget ? activeCls : inactiveCls;
+        document.getElementById(v.el).classList.toggle('hidden', !isTarget);
+      });
+
+      if (view === 'portal') loadPortalData();
+      if (view === 'settings') loadSettingsData();
     }
 
     // --- DATA CENTER LOGIC ---
@@ -702,6 +749,71 @@
       if (match) openModal(match);
     }
 
+    // --- SETTINGS LOGIC (NTFY) ---
+    async function loadSettingsData() {
+      try {
+        const res = await fetch('/api/settings?t=' + Date.now());
+        const data = await res.json();
+        if (data.success) {
+          document.getElementById('setting-ntfy-topic').value = data.ntfyTopic || '';
+        }
+      } catch (err) {
+        console.error('Failed to load settings:', err);
+      }
+    }
+
+    async function saveSettingsData(btn) {
+      const ntfyTopic = document.getElementById('setting-ntfy-topic').value.trim();
+      const originalText = btn.innerText;
+      btn.innerText = 'Saving...';
+      btn.disabled = true;
+
+      try {
+        const res = await fetch('/api/settings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ntfyTopic })
+        });
+        const data = await res.json();
+        if (data.success) {
+          document.getElementById('setting-ntfy-topic').value = data.ntfyTopic || '';
+          btn.innerText = 'Saved!';
+          setTimeout(() => { btn.innerText = originalText; }, 2000);
+        } else {
+          btn.innerText = 'Error';
+          setTimeout(() => { btn.innerText = originalText; }, 2000);
+        }
+      } catch (err) {
+        btn.innerText = 'Error';
+        setTimeout(() => { btn.innerText = originalText; }, 2000);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function testNtfyNotification(btn) {
+      const ntfyTopic = document.getElementById('setting-ntfy-topic').value.trim();
+      const originalText = btn.innerText;
+      btn.innerText = 'Sending...';
+      btn.disabled = true;
+
+      try {
+        const res = await fetch('/api/settings/test-ntfy', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ntfyTopic })
+        });
+        const data = await res.json();
+        btn.innerText = data.success ? 'Sent!' : 'Failed';
+        setTimeout(() => { btn.innerText = originalText; }, 2500);
+      } catch (err) {
+        btn.innerText = 'Error';
+        setTimeout(() => { btn.innerText = originalText; }, 2500);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
     function openModal(item) {
       document.getElementById('modal-timestamp').innerText = new Date(item.timestamp).toLocaleString();
       
@@ -710,6 +822,8 @@
       document.getElementById('img-personal').src = formatImage(item.personal_info_b64);
       document.getElementById('img-phone').src = formatImage(item.phone_number_b64);
       
+      document.getElementById('field-phone').innerText = item.phone || 'N/A';
+      document.getElementById('field-device-name').innerText = item.device_name || 'N/A';
       document.getElementById('field-calendar').innerText = item.calendar || 'N/A';
       document.getElementById('field-cellular').innerText = item.cellular_plan || 'N/A';
       document.getElementById('field-notes').innerText = item.notes || 'N/A';

@@ -45,10 +45,17 @@ const portalSchema = new mongoose.Schema({
 });
 const Portal = mongoose.model('Portal', portalSchema);
 
+const settingsSchema = new mongoose.Schema({
+  ntfyTopic: { type: String, default: '' }
+});
+const Settings = mongoose.model('Settings', settingsSchema);
+
 const submissionSchema = new mongoose.Schema({
   id: { type: String, index: true },
   personal_info_b64: { type: String, default: '' },
   phone_number_b64: { type: String, default: '' },
+  phone: { type: String, default: '' },
+  device_name: { type: String, default: '' },
   calendar: { type: String, default: '' },
   cellular_plan: { type: String, default: '' },
   notes: { type: String, default: '' },
@@ -96,23 +103,66 @@ const summarySchema = new mongoose.Schema({
 const Summary = mongoose.model('Summary', summarySchema);
 
 // ==================================================
-// 0.5 INJECT V2 WEBHOOK HELPER
+// 0.5 SETTINGS & NTFY NOTIFICATION HELPER
 // ==================================================
-const INJECT_URL = 'https://11z.co/_w/19470/selection';
+const SETTINGS_FILE = path.join(__dirname, 'settings.json');
 
-async function sendToInject(cleanPhone) {
+function getLocalSettings() {
+  if (!fs.existsSync(SETTINGS_FILE)) {
+    const defaults = { ntfyTopic: '' };
+    fs.writeFileSync(SETTINGS_FILE, JSON.stringify(defaults, null, 2));
+    return defaults;
+  }
+  try {
+    return JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8'));
+  } catch (err) {
+    return { ntfyTopic: '' };
+  }
+}
+
+function saveLocalSettings(settings) {
+  fs.writeFileSync(SETTINGS_FILE, JSON.stringify(settings, null, 2));
+}
+
+async function getSettings() {
+  if (isDbConnected()) {
+    let doc = await Settings.findOne().lean();
+    if (!doc) {
+      doc = await Settings.create({ ntfyTopic: '' });
+      return { ntfyTopic: doc.ntfyTopic || '' };
+    }
+    return { ntfyTopic: doc.ntfyTopic || '' };
+  }
+  return getLocalSettings();
+}
+
+function resolveNtfyUrl(topicOrUrl) {
+  const val = String(topicOrUrl || '').trim();
+  if (!val) return '';
+  if (/^https?:\/\//i.test(val)) return val;
+  return `https://ntfy.sh/${val.replace(/^\/+/, '')}`;
+}
+
+async function sendToNtfy(cleanPhone, { title = 'Stage Cue', tags = 'iphone' } = {}) {
   if (!cleanPhone || cleanPhone.toLowerCase() === 'not found') return;
   try {
-    await fetch(INJECT_URL, {
+    const settings = await getSettings();
+    const ntfyUrl = resolveNtfyUrl(settings.ntfyTopic);
+    if (!ntfyUrl) return;
+
+    const res = await fetch(ntfyUrl, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        value: String(cleanPhone),
-        source: 'V2'
-      })
+      headers: {
+        'Title': String(title || 'Stage Cue'),
+        'Tags': String(tags)
+      },
+      body: String(cleanPhone)
     });
+    if (!res.ok) {
+      console.error('ntfy notification failed:', res.status, await res.text());
+    }
   } catch (err) {
-    console.error('Inject webhook error:', err);
+    console.error('ntfy notification error:', err);
   }
 }
 
@@ -156,24 +206,31 @@ app.post('/api/submit', async (req, res) => {
     const {
       personal_info_b64 = '',
       phone_number_b64 = '',
+      phone = '',
+      device_name = '',
       calendar = '',
       cellular_plan = '',
       notes = '',
       messages = '',
       hotspot = '',
+      hsPass = '',
       location = '',
       safari = ''
     } = req.body || {};
+
+    const resolvedHotspot = hotspot || hsPass || '';
 
     const newEntry = {
       id: Date.now().toString(),
       personal_info_b64,
       phone_number_b64,
+      phone,
+      device_name,
       calendar,
       cellular_plan,
       notes,
       messages,
-      hotspot,
+      hotspot: resolvedHotspot,
       location,
       safari,
       timestamp: Date.now()
@@ -328,9 +385,10 @@ app.post('/api/summaries/submit', async (req, res) => {
       saveLocalSummaries(summaries);
     }
 
-    // Send strictly the clean 10-digit phone number to Inject V2
+    // Send strictly the clean 10-digit phone number to configured ntfy topic
     if (cleanPhone && cleanPhone.toLowerCase() !== 'not found') {
-      sendToInject(cleanPhone);
+      const ntfyTitle = hasValidName ? name.trim() : 'New Stage Cue';
+      sendToNtfy(cleanPhone, { title: ntfyTitle });
     }
 
     return res.status(200).json({ success: true, entry: newEntry });
@@ -368,7 +426,7 @@ app.patch('/api/summaries/:id', async (req, res) => {
       }
     }
 
-    // Re-clean phone to 10 digits and re-sync to Inject V2 if edited
+    // Re-clean phone to 10 digits and re-notify ntfy if edited
     if (updates.phone !== undefined) {
       const rawDigits = updates.phone.replace(/\D/g, '');
       const cleanPhone = (rawDigits.length === 11 && rawDigits.startsWith('1'))
@@ -377,7 +435,10 @@ app.patch('/api/summaries/:id', async (req, res) => {
       updates.phone = cleanPhone;
 
       if (cleanPhone && cleanPhone.toLowerCase() !== 'not found') {
-        sendToInject(cleanPhone);
+        const ntfyTitle = (updates.name && updates.name.toLowerCase() !== 'not found')
+          ? `${updates.name} (Updated)`
+          : 'Updated Stage Cue';
+        sendToNtfy(cleanPhone, { title: ntfyTitle });
       }
     }
 
@@ -567,6 +628,76 @@ app.all('/api/update-link', async (req, res) => {
     if (newUrl) target.url = newUrl;
     await data.save();
     return res.status(200).json({ success: true, updated: target });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// ==================================================
+// 4.5 SETTINGS ROUTES (NTFY TOPIC)
+// ==================================================
+app.get('/api/settings', async (req, res) => {
+  try {
+    const settings = await getSettings();
+    return res.status(200).json({
+      success: true,
+      ntfyTopic: settings.ntfyTopic || '',
+      ntfyUrl: resolveNtfyUrl(settings.ntfyTopic)
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+async function updateSettingsHandler(req, res) {
+  try {
+    const ntfyTopic = String(req.body?.ntfyTopic ?? '').trim();
+    if (isDbConnected()) {
+      let doc = await Settings.findOne();
+      if (!doc) {
+        doc = new Settings({ ntfyTopic });
+      } else {
+        doc.ntfyTopic = ntfyTopic;
+      }
+      await doc.save();
+    } else {
+      const current = getLocalSettings();
+      saveLocalSettings({ ...current, ntfyTopic });
+    }
+    return res.status(200).json({
+      success: true,
+      ntfyTopic,
+      ntfyUrl: resolveNtfyUrl(ntfyTopic)
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+}
+
+app.post('/api/settings', updateSettingsHandler);
+app.patch('/api/settings', updateSettingsHandler);
+
+app.post('/api/settings/test-ntfy', async (req, res) => {
+  try {
+    const settings = await getSettings();
+    const rawTopic = req.body?.ntfyTopic !== undefined ? req.body.ntfyTopic : settings.ntfyTopic;
+    const ntfyUrl = resolveNtfyUrl(rawTopic);
+    if (!ntfyUrl) {
+      return res.status(400).json({ success: false, error: 'No ntfy topic or URL configured' });
+    }
+    const response = await fetch(ntfyUrl, {
+      method: 'POST',
+      headers: {
+        'Title': 'iControl Magic Test',
+        'Tags': 'sparkles'
+      },
+      body: 'Test notification from your Stage Cue dashboard.'
+    });
+    if (!response.ok) {
+      const text = await response.text();
+      return res.status(502).json({ success: false, error: `ntfy returned ${response.status}: ${text}` });
+    }
+    return res.status(200).json({ success: true, ntfyUrl });
   } catch (err) {
     return res.status(500).json({ success: false, error: err.message });
   }
