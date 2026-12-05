@@ -89,16 +89,79 @@
     <div id="view-settings" class="hidden">
       <header class="mb-8">
         <h1 class="text-xl font-semibold tracking-tight text-white">Settings</h1>
-        <p class="text-xs text-slate-400 mt-1">Configure your ntfy notification topic for incoming spectator phone numbers.</p>
+        <p class="text-xs text-slate-400 mt-1">Configure your ntfy topic, notification title, and which fields get pushed.</p>
       </header>
 
       <div class="space-y-6 max-w-lg">
         <div>
           <label class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2 block">ntfy Push Notification</label>
-          <div class="bg-black/30 border border-white/10 rounded-xl p-4 space-y-2">
-            <label for="setting-ntfy-topic" class="text-[11px] text-slate-400 block">ntfy Topic or Full URL</label>
-            <input type="text" id="setting-ntfy-topic" placeholder="e.g. my-stage-cues or https://ntfy.sh/my-stage-cues" class="w-full bg-black/50 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-slate-200 font-mono focus:outline-none focus:border-indigo-500/50 transition">
-            <p class="text-[11px] text-slate-500">Enter just a topic name (uses <span class="font-mono text-slate-400">https://ntfy.sh/&lt;topic&gt;</span>) or a full self-hosted ntfy URL. Leave blank to disable.</p>
+          <div class="bg-black/30 border border-white/10 rounded-xl p-4 space-y-4">
+            <div class="space-y-1.5">
+              <label for="setting-ntfy-topic" class="text-[11px] text-slate-400 block">ntfy Topic or Full URL</label>
+              <input type="text" id="setting-ntfy-topic" placeholder="e.g. my-stage-cues or https://ntfy.sh/my-stage-cues" class="w-full bg-black/50 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-slate-200 font-mono focus:outline-none focus:border-indigo-500/50 transition">
+              <p class="text-[11px] text-slate-500">Enter just a topic name (uses <span class="font-mono text-slate-400">https://ntfy.sh/&lt;topic&gt;</span>) or a full self-hosted ntfy URL. Leave blank to disable.</p>
+            </div>
+
+            <div class="space-y-1.5 pt-2 border-t border-white/5">
+              <label for="setting-ntfy-title" class="text-[11px] text-slate-400 block">Notification Name (Title)</label>
+              <input type="text" id="setting-ntfy-title" placeholder="e.g. Stage Cue (leave blank to use spectator's name)" class="w-full bg-black/50 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-slate-200 focus:outline-none focus:border-indigo-500/50 transition">
+              <p class="text-[11px] text-slate-500">Shown as the notification title. Supports <span class="font-mono text-slate-400">{{name}}</span> or <span class="font-mono text-slate-400">{{phone}}</span>, or leave blank for the spectator's name.</p>
+            </div>
+
+            <div class="space-y-2 pt-2 border-t border-white/5">
+              <label class="text-[11px] text-slate-400 block">What to Send to ntfy</label>
+              <div id="ntfy-fields-grid" class="grid grid-cols-2 gap-2 text-xs">
+                <label class="flex items-center gap-2 bg-black/40 border border-white/10 rounded-lg px-3 py-2 cursor-pointer hover:border-white/20">
+                  <input type="checkbox" name="ntfy-field" value="phone" class="accent-indigo-500">
+                  <span class="text-slate-200">Phone Number</span>
+                </label>
+                <label class="flex items-center gap-2 bg-black/40 border border-white/10 rounded-lg px-3 py-2 cursor-pointer hover:border-white/20">
+                  <input type="checkbox" name="ntfy-field" value="reversePhone" class="accent-indigo-500">
+                  <span class="text-slate-200">Reverse Phone</span>
+                </label>
+                <label class="flex items-center gap-2 bg-black/40 border border-white/10 rounded-lg px-3 py-2 cursor-pointer hover:border-white/20">
+                  <input type="checkbox" name="ntfy-field" value="name" class="accent-indigo-500">
+                  <span class="text-slate-200">Name</span>
+                </label>
+                <label class="flex items-center gap-2 bg-black/40 border border-white/10 rounded-lg px-3 py-2 cursor-pointer hover:border-white/20">
+                  <input type="checkbox" name="ntfy-field" value="dob" class="accent-indigo-500">
+                  <span class="text-slate-200">DOB</span>
+                </label>
+                <label class="flex items-center gap-2 bg-black/40 border border-white/10 rounded-lg px-3 py-2 cursor-pointer hover:border-white/20">
+                  <input type="checkbox" name="ntfy-field" value="starSign" class="accent-indigo-500">
+                  <span class="text-slate-200">Star Sign</span>
+                </label>
+                <label class="flex items-center gap-2 bg-black/40 border border-white/10 rounded-lg px-3 py-2 cursor-pointer hover:border-white/20">
+                  <input type="checkbox" name="ntfy-field" value="birthDayOfWeek" class="accent-indigo-500">
+                  <span class="text-slate-200">Birth Day</span>
+                </label>
+                <label class="flex items-center gap-2 bg-black/40 border border-white/10 rounded-lg px-3 py-2 cursor-pointer hover:border-white/20">
+                  <input type="checkbox" name="ntfy-field" value="historicalEvent" class="accent-indigo-500">
+                  <span class="text-slate-200">Historical Event</span>
+                </label>
+                <label class="flex items-center gap-2 bg-black/40 border border-white/10 rounded-lg px-3 py-2 cursor-pointer hover:border-white/20">
+                  <input type="checkbox" name="ntfy-field" value="estimatedLocation" class="accent-indigo-500">
+                  <span class="text-slate-200">Location</span>
+                </label>
+                <label class="flex items-center gap-2 bg-black/40 border border-white/10 rounded-lg px-3 py-2 cursor-pointer hover:border-white/20">
+                  <input type="checkbox" name="ntfy-field" value="keyPerson" class="accent-indigo-500">
+                  <span class="text-slate-200">Key Person</span>
+                </label>
+                <label class="flex items-center gap-2 bg-black/40 border border-white/10 rounded-lg px-3 py-2 cursor-pointer hover:border-white/20">
+                  <input type="checkbox" name="ntfy-field" value="pets" class="accent-indigo-500">
+                  <span class="text-slate-200">Pets</span>
+                </label>
+                <label class="flex items-center gap-2 bg-black/40 border border-white/10 rounded-lg px-3 py-2 cursor-pointer hover:border-white/20">
+                  <input type="checkbox" name="ntfy-field" value="extraDetails" class="accent-indigo-500">
+                  <span class="text-slate-200">Extra Details</span>
+                </label>
+                <label class="flex items-center gap-2 bg-black/40 border border-white/10 rounded-lg px-3 py-2 cursor-pointer hover:border-white/20">
+                  <input type="checkbox" name="ntfy-field" value="text" class="accent-indigo-500">
+                  <span class="text-slate-200">Full Summary</span>
+                </label>
+              </div>
+              <p class="text-[11px] text-slate-500">Pick 1 field to send just that raw value, or multiple fields to send them labeled line-by-line.</p>
+            </div>
           </div>
         </div>
 
@@ -750,12 +813,25 @@
     }
 
     // --- SETTINGS LOGIC (NTFY) ---
+    function getSelectedNtfyFields() {
+      return Array.from(document.querySelectorAll('input[name="ntfy-field"]:checked')).map(el => el.value);
+    }
+
+    function setSelectedNtfyFields(fields) {
+      const selected = new Set(Array.isArray(fields) ? fields : ['phone']);
+      document.querySelectorAll('input[name="ntfy-field"]').forEach(el => {
+        el.checked = selected.has(el.value);
+      });
+    }
+
     async function loadSettingsData() {
       try {
         const res = await fetch('/api/settings?t=' + Date.now());
         const data = await res.json();
         if (data.success) {
           document.getElementById('setting-ntfy-topic').value = data.ntfyTopic || '';
+          document.getElementById('setting-ntfy-title').value = data.ntfyTitle || '';
+          setSelectedNtfyFields(data.ntfyFields);
         }
       } catch (err) {
         console.error('Failed to load settings:', err);
@@ -764,6 +840,8 @@
 
     async function saveSettingsData(btn) {
       const ntfyTopic = document.getElementById('setting-ntfy-topic').value.trim();
+      const ntfyTitle = document.getElementById('setting-ntfy-title').value.trim();
+      const ntfyFields = getSelectedNtfyFields();
       const originalText = btn.innerText;
       btn.innerText = 'Saving...';
       btn.disabled = true;
@@ -772,11 +850,13 @@
         const res = await fetch('/api/settings', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ntfyTopic })
+          body: JSON.stringify({ ntfyTopic, ntfyTitle, ntfyFields })
         });
         const data = await res.json();
         if (data.success) {
           document.getElementById('setting-ntfy-topic').value = data.ntfyTopic || '';
+          document.getElementById('setting-ntfy-title').value = data.ntfyTitle || '';
+          setSelectedNtfyFields(data.ntfyFields);
           btn.innerText = 'Saved!';
           setTimeout(() => { btn.innerText = originalText; }, 2000);
         } else {
@@ -793,6 +873,8 @@
 
     async function testNtfyNotification(btn) {
       const ntfyTopic = document.getElementById('setting-ntfy-topic').value.trim();
+      const ntfyTitle = document.getElementById('setting-ntfy-title').value.trim();
+      const ntfyFields = getSelectedNtfyFields();
       const originalText = btn.innerText;
       btn.innerText = 'Sending...';
       btn.disabled = true;
@@ -801,7 +883,7 @@
         const res = await fetch('/api/settings/test-ntfy', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ntfyTopic })
+          body: JSON.stringify({ ntfyTopic, ntfyTitle, ntfyFields })
         });
         const data = await res.json();
         btn.innerText = data.success ? 'Sent!' : 'Failed';
