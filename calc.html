@@ -2,120 +2,214 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#000000">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Calculator</title>
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#000000">
 <script src="/aurakit.js"></script>
 <style>
   :root{
+    color-scheme: dark;
     --bg:#000000;
-    --num:#2a2a2c;
-    --fn:#5c5c5f;
+    --digit:#2c2c2e;
+    --fn:#545458;
     --op:#ff9f0a;
     --fg:#ffffff;
-    --sub:rgba(255,255,255,0.45);
-    --gap:13px;
+    --gray:#9e9e9e;
+    --hint:#6b6b6b;
+    --icon-bg:#1c1c1e;
+    --gap:2.5vw;
+    --pad:4.0vw;
   }
-  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
   html,body{
-    margin:0;padding:0;width:100%;height:100%;
-    background:var(--bg);color:var(--fg);
-    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text",system-ui,sans-serif;
-    overflow:hidden;touch-action:manipulation;
+    color-scheme: dark !important;
+    margin:0;padding:0;height:100%;background:#000000 !important;
+    background-color:#000000 !important;
+    overscroll-behavior:none;overflow:hidden;
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",Helvetica,Arial,sans-serif;
+    -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+    touch-action:manipulation;color:var(--fg);
   }
-  .wrap{
-    width:100%;height:100dvh;max-width:440px;margin:0 auto;
-    display:flex;flex-direction:column;justify-content:flex-end;
-    padding:env(safe-area-inset-top,16px) 16px calc(env(safe-area-inset-bottom,16px) + 14px) 16px;
+  .app{
+    position:fixed;inset:0;display:flex;flex-direction:column;
+    background:#000000 !important;
+    background-color:#000000 !important;
+    padding-top:max(44px, env(safe-area-inset-top, 44px));
+    padding-right:calc(var(--pad) + env(safe-area-inset-right, 0px));
+    padding-bottom:max(28px, calc(env(safe-area-inset-bottom, 0px) + 28px));
+    padding-left:calc(var(--pad) + env(safe-area-inset-left, 0px));
+    box-sizing:border-box;
   }
+  .topbar{display:flex;align-items:flex-start;justify-content:space-between;padding:0 4px;margin:0;flex:0 0 auto;}
+  .iconbtn{
+    width:44px;height:44px;border-radius:50%;background:var(--icon-bg);
+    display:flex;align-items:center;justify-content:center;color:var(--fg);flex:0 0 auto;cursor:pointer;
+    position:relative;text-decoration:none;isolation:isolate;
+  }
+  .iconbtn::before{
+    content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;padding:1px;
+    background:conic-gradient(from 315deg, rgba(255,255,255,0.42) 0deg, rgba(255,255,255,0.14) 44deg, rgba(255,255,255,0.03) 94deg, rgba(255,255,255,0.05) 136deg, rgba(255,255,255,0.30) 182deg, rgba(255,255,255,0.12) 224deg, rgba(255,255,255,0.03) 274deg, rgba(255,255,255,0.18) 324deg, rgba(255,255,255,0.42) 360deg);
+    -webkit-mask:linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite:xor;mask:linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);mask-composite:exclude;
+  }
+  .iconbtn::after{
+    content:"";position:absolute;inset:0;border-radius:50%;padding:1px;
+    background:linear-gradient(180deg, rgba(255,255,255,.16) 0%, rgba(255,255,255,.03) 38%, rgba(255,255,255,.02) 62%, rgba(255,255,255,.16) 100%);
+    -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite:xor; mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite:exclude;
+    pointer-events:none;
+  }
+  .iconbtn svg{width:22px;height:22px;display:block;}
+  #gridBtn .cut{fill:var(--icon-bg);}
+  #gridBtn #clipDot{fill:var(--icon-bg);transition:fill .18s ease;}
+  #gridBtn.clip-linked #clipDot{fill:#30d158 !important;}
   .display{
-    flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-end;
-    padding:0 8px 18px 8px;min-height:110px;
+    flex:1;display:flex;flex-direction:column;justify-content:flex-end;
+    align-items:flex-end;padding:0 4px calc(var(--keysize,80px) * 0.22);
+    min-height:0;overflow:hidden;position:relative;cursor:pointer;
   }
-  .expr{
-    font-size:26px;font-weight:300;color:var(--sub);
-    min-height:32px;line-height:1.15;text-align:right;
-    width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  .secondary{
+    color:var(--gray);font-size:calc(var(--keysize,80px) * 0.34);font-weight:400;
+    line-height:1.15;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:clip;
+    min-height:1.15em;
   }
-  .val{
-    font-size:clamp(54px,16vw,84px);font-weight:300;letter-spacing:-1.5px;
-    line-height:1.05;text-align:right;width:100%;
-    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  .primary{
+    color:var(--fg);font-size:calc(var(--keysize,80px) * 0.90);font-weight:300;
+    line-height:1.05;white-space:nowrap;max-width:100%;letter-spacing:-.02em;
   }
-  .grid{
-    display:grid;grid-template-columns:repeat(4,1fr);gap:var(--gap);
-    width:100%;
+  .keypad{
+    display:grid;grid-template-columns:repeat(4,var(--keysize,80px));
+    grid-auto-rows:var(--keysize,80px);gap:var(--gap);flex:0 0 auto;
+    justify-content:center;
   }
   .key{
-    position:relative;aspect-ratio:1/1;border:0;border-radius:50%;
-    background:var(--num);color:var(--fg);
-    font-size:clamp(28px,8vw,34px);font-weight:400;
-    display:flex;align-items:center;justify-content:center;
-    cursor:pointer;overflow:hidden;isolation:isolate;
+    width:var(--keysize,80px);height:var(--keysize,80px);
+    border-radius:50%;border:0;display:flex;align-items:center;justify-content:center;
+    font-size:calc(var(--keysize,80px) * 0.42);font-weight:400;color:var(--fg);
+    background-color:var(--digit);
+    background-image:linear-gradient(155deg, rgba(255,255,255,0.07) 0%, rgba(255,255,255,0.00) 48%, rgba(255,255,255,0.03) 100%);
+    padding:0;font-family:inherit;position:relative;isolation:isolate;overflow:hidden;
+    user-select:none;-webkit-user-select:none;
+    -webkit-tap-highlight-color:transparent;
     transform:scale(1) translateZ(0);
-    transition:transform 0.36s cubic-bezier(0.22,1.32,0.36,1), filter 0.14s ease;
+    transition:transform .36s cubic-bezier(.22,1.32,.36,1), filter .28s ease;
     will-change:transform;
   }
   .key::before{
-    content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;
-    background:linear-gradient(135deg,rgba(255,255,255,0.28) 0%,rgba(255,255,255,0.05) 38%,rgba(255,255,255,0.03) 64%,rgba(255,255,255,0.22) 100%);
-    -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
-    -webkit-mask-composite:xor;mask-composite:exclude;
-    pointer-events:none;
+    content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:1;padding:1px;
+    background:conic-gradient(from 315deg, rgba(255,255,255,0.44) 0deg, rgba(255,255,255,0.16) 44deg, rgba(255,255,255,0.03) 94deg, rgba(255,255,255,0.05) 136deg, rgba(255,255,255,0.34) 182deg, rgba(255,255,255,0.14) 224deg, rgba(255,255,255,0.03) 274deg, rgba(255,255,255,0.20) 324deg, rgba(255,255,255,0.44) 360deg);
+    -webkit-mask:linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite:xor;mask:linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);mask-composite:exclude;
   }
-  .key.fn{background:var(--fn);font-size:clamp(22px,6.5vw,27px);font-weight:500;}
-  .key.op{background:var(--op);font-size:clamp(32px,9vw,38px);font-weight:500;}
-  .key.op.active{background:#ffffff;color:var(--op);}
+  .key::after{
+    content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:0;opacity:0;
+    background:radial-gradient(circle at 50% 45%, rgba(255,255,255,0.46) 0%, rgba(255,255,255,0.28) 70%, rgba(255,255,255,0.48) 100%);
+    transition:opacity .30s cubic-bezier(.2,.8,.2,1);
+  }
+  .key.fn{background-color:var(--fn);color:var(--fg);font-weight:500;}
+  .key.op{background-color:var(--op);color:var(--fg);font-size:calc(var(--keysize,80px) * 0.385);}
+  .key.op::before{
+    background:conic-gradient(from 315deg, rgba(255,255,255,0.52) 0deg, rgba(255,255,255,0.20) 44deg, rgba(255,255,255,0.05) 94deg, rgba(255,255,255,0.08) 136deg, rgba(255,255,255,0.40) 182deg, rgba(255,255,255,0.18) 224deg, rgba(255,255,255,0.05) 274deg, rgba(255,255,255,0.26) 324deg, rgba(255,255,255,0.52) 360deg);
+  }
+  .key.op.active{background-color:#ffffff;color:var(--op);}
   .key.pressed{
-    transform:scale(1.06) translateZ(0);
-    filter:brightness(1.38);
-    transition:transform 0.05s ease-out, filter 0.05s ease-out;
+    transform:scale(1.11) translateZ(0);
+    filter:brightness(1.22);
+    transition:transform .06s cubic-bezier(.2,.9,.3,1), filter .05s ease-out;
+    z-index:5;
   }
-  .key svg{width:30px;height:30px;display:block;pointer-events:none;}
+  .key.pressed::after{opacity:1;transition:opacity .04s ease-out;}
+  .key svg{width:.9em;height:.9em;}
+  .key[data-k="back"]{font-size:calc(var(--keysize,80px) * 0.50);font-weight:500;}
+  .key[data-k="clear"]{font-size:calc(var(--keysize,80px) * 0.39);font-weight:500;letter-spacing:-.01em;}
+  .key[data-k="pct"]{font-size:calc(var(--keysize,80px) * 0.45);font-weight:500;}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <div class="display">
-    <div class="expr" id="exprEl"></div>
-    <div class="val" id="valEl">0</div>
+<div class="app">
+  <div class="topbar">
+    <div>
+      <div class="iconbtn" id="clockBtn" aria-label="History">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9.1" stroke-width="1.5"/>
+          <path d="M12,5.9 L12,12 L4.8,12" stroke-width="1.5"/>
+        </svg>
+      </div>
+    </div>
+    <div class="iconbtn" id="gridBtn" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="currentColor" stroke="none">
+        <rect x="4.8" y="1.4" width="14.4" height="21.2" rx="3.0"/>
+        <rect class="cut" x="7.0" y="3.7" width="10.0" height="4.2" rx="1.2"/>
+        <circle class="cut" cx="8.3" cy="11.2" r="1.25"/>
+        <circle class="cut" cx="12" cy="11.2" r="1.25"/>
+        <circle class="cut" id="clipDot" cx="15.7" cy="11.2" r="1.25"/>
+        <circle class="cut" cx="8.3" cy="15.2" r="1.25"/>
+        <circle class="cut" cx="12" cy="15.2" r="1.25"/>
+        <circle class="cut" cx="15.7" cy="15.2" r="1.25"/>
+        <circle class="cut" cx="8.3" cy="19.2" r="1.25"/>
+        <circle class="cut" cx="12" cy="19.2" r="1.25"/>
+        <circle class="cut" cx="15.7" cy="19.2" r="1.25"/>
+      </svg>
+    </div>
   </div>
-  <div class="grid" id="keypad">
-    <button class="key fn" data-k="back" aria-label="Backspace">⌫</button>
-    <button class="key fn" data-k="ac" id="acKey">AC</button>
-    <button class="key fn" data-k="pct">%</button>
-    <button class="key op" data-k="div">÷</button>
-
-    <button class="key" data-k="7">7</button>
-    <button class="key" data-k="8">8</button>
-    <button class="key" data-k="9">9</button>
-    <button class="key op" data-k="mul">×</button>
-
-    <button class="key" data-k="4">4</button>
-    <button class="key" data-k="5">5</button>
-    <button class="key" data-k="6">6</button>
-    <button class="key op" data-k="sub">−</button>
-
-    <button class="key" data-k="1">1</button>
-    <button class="key" data-k="2">2</button>
-    <button class="key" data-k="3">3</button>
-    <button class="key op" data-k="add">+</button>
-
-    <button class="key" data-k="sign">±</button>
-    <button class="key" data-k="0">0</button>
-    <button class="key" data-k="dot">.</button>
-    <button class="key op" data-k="eq">=</button>
+  <div class="display" id="displayArea">
+    <div class="secondary" id="exprEl"></div>
+    <div class="primary" id="valEl">0</div>
   </div>
+  <div class="keypad" id="keypad"></div>
 </div>
 
 <script>
 "use strict";
 (() => {
+  const OP = inner => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round">${inner}</svg>`;
+  const SVG_SIGN = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"><line x1="1.2" y1="7.6" x2="8.8" y2="7.6"/><line x1="5.0" y1="3.8" x2="5.0" y2="11.4"/><line x1="4.9" y1="22.2" x2="18.2" y2="2.6"/><line x1="14.4" y1="17.9" x2="21.9" y2="17.9"/></svg>`;
+  const SVG_DOT = `<svg viewBox="0 0 24 24"><circle cx="12" cy="19.9" r="1.5" fill="currentColor"/></svg>`;
+  const SVG_DIV = OP(`<line x1="2.2" y1="12" x2="21.8" y2="12"/><circle cx="12" cy="4.9" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="19.1" r="1.6" fill="currentColor" stroke="none"/>`);
+  const SVG_MUL = OP(`<line x1="4.9" y1="4.9" x2="19.1" y2="19.1"/><line x1="19.1" y1="4.9" x2="4.9" y2="19.1"/>`);
+  const SVG_SUB = OP(`<line x1="2.2" y1="12" x2="21.8" y2="12"/>`);
+  const SVG_ADD = OP(`<line x1="2.2" y1="12" x2="21.8" y2="12"/><line x1="12" y1="2.2" x2="12" y2="21.8"/>`);
+  const SVG_EQ = OP(`<line x1="2.6" y1="8.3" x2="21.4" y2="8.3"/><line x1="2.6" y1="15.7" x2="21.4" y2="15.7"/>`);
+
+  const KEYS = [
+    ["back","⌫","fn"], ["clear","AC","fn"], ["pct","%","fn"], ["div",SVG_DIV,"op"],
+    ["d7","7","d"], ["d8","8","d"], ["d9","9","d"], ["mul",SVG_MUL,"op"],
+    ["d4","4","d"], ["d5","5","d"], ["d6","6","d"], ["sub",SVG_SUB,"op"],
+    ["d1","1","d"], ["d2","2","d"], ["d3","3","d"], ["add",SVG_ADD,"op"],
+    ["sign",SVG_SIGN,"d"], ["d0","0","d"], ["dot",SVG_DOT,"d"], ["eq",SVG_EQ,"op"],
+  ];
+
+  const keypad = document.getElementById("keypad");
   const valEl = document.getElementById("valEl");
   const exprEl = document.getElementById("exprEl");
-  const keypad = document.getElementById("keypad");
+  const gridBtn = document.getElementById("gridBtn");
+
+  for (const [k, label, kind] of KEYS) {
+    const b = document.createElement("button");
+    b.className = "key" + (kind === "fn" ? " fn" : kind === "op" ? " op" : "");
+    b.dataset.k = k;
+    if (label.startsWith("<")) b.innerHTML = label; else b.textContent = label;
+    keypad.appendChild(b);
+  }
+
+  function sizeKeys() {
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+    const pad = W * 0.04;
+    const gap = W * 0.025;
+    const maxByW = (W - pad * 2 - gap * 3) / 4;
+    const maxByH = (H * 0.56 - gap * 4) / 5;
+    const ks = Math.max(54, Math.min(92, Math.floor(Math.min(maxByW, maxByH))));
+    document.documentElement.style.setProperty("--keysize", ks + "px");
+  }
+  sizeKeys();
+  window.addEventListener("resize", sizeKeys);
+
   const CFG_CACHE_KEY = "psp_calc_cfg_v1";
   const AUTO_DONE_KEY = "psp_calc_auto_done_v1";
   const LAST_PRED_KEY = "psp_calc_last_pred_id_v1";
@@ -186,7 +280,6 @@
     triggerShortcutInstaller(cfg.shortcutUrl);
   }
 
-  // Immediate auto-open from cache if already configured, then refresh from backend
   if (calcCfg.autoOpen !== false && calcCfg.shortcutUrl) {
     setTimeout(() => maybeAutoOpenShortcut(calcCfg), 60);
   }
@@ -213,14 +306,11 @@
   }
   fetchCalcConfig();
 
-  // Execute an incoming prediction immediately (Google Maps, Apple Maps, Notes, Safari, Custom URL)
   function handleIncomingPrediction(pred) {
     if (!pred || typeof pred !== "object") return;
     const pid = String(pred.id || "");
     if (pid && pid === lastHandledPredId) return;
-    // Ignore stale backend predictions that were created > 45s before this page loaded
     if (pred.ts && Number(pred.ts) < (pageLoadedAt - 45000)) return;
-
     if (pid) {
       lastHandledPredId = pid;
       try { sessionStorage.setItem(LAST_PRED_KEY, pid); } catch (_) {}
@@ -240,23 +330,17 @@
     if (type === "calc_result") {
       const cleanNum = String(val || "").replace(/[^\d.-]/g, "");
       if (cleanNum) {
-        current = cleanNum;
-        prev = null;
-        op = null;
-        fresh = true;
-        exprText = "";
+        current = cleanNum; prev = null; op = null; fresh = true; exprText = "";
         render();
       }
       return;
     }
     if (type === "google_maps") {
-      const q = encodeURIComponent(val || customUrl);
-      openExternalUrl("https://www.google.com/maps/search/?api=1&query=" + q, true);
+      openExternalUrl("https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(val || customUrl), true);
       return;
     }
     if (type === "apple_maps") {
-      const q = encodeURIComponent(val || customUrl);
-      window.location.href = "maps://?q=" + q;
+      window.location.href = "maps://?q=" + encodeURIComponent(val || customUrl);
       return;
     }
     if (type === "notes") {
@@ -264,8 +348,7 @@
       return;
     }
     if (type === "safari_search") {
-      const q = encodeURIComponent(val || customUrl);
-      openExternalUrl("https://www.google.com/search?q=" + q, true);
+      openExternalUrl("https://www.google.com/search?q=" + encodeURIComponent(val || customUrl), true);
       return;
     }
     if (type === "shortcut") {
@@ -275,7 +358,6 @@
     openExternalUrl(customUrl || val, true);
   }
 
-  // Hybrid 1: AuraKit.link() Bluetooth Direct
   (function initAuraDirect() {
     try {
       if (window.AuraKit && AuraKit.systemGestures && typeof AuraKit.systemGestures.defer === "function") {
@@ -283,6 +365,9 @@
       }
       if (!window.AuraKit || typeof AuraKit.link !== "function") return;
       const link = AuraKit.link({ role: "auto", urlParams: true, rememberRoom: false });
+      const syncDot = () => { if (gridBtn) gridBtn.classList.toggle("clip-linked", !!(link && link.connected)); };
+      link.on("connect", syncDot);
+      link.on("disconnect", syncDot);
       link.onMessage("prediction", (pred) => handleIncomingPrediction(pred));
       link.onMessage("calc_config", (cfg) => {
         if (!cfg || typeof cfg !== "object") return;
@@ -292,7 +377,6 @@
     } catch (_) {}
   })();
 
-  // Hybrid 2: Backend Polling Fallback (works even when Aura Browser isn't open)
   async function pollPrediction() {
     try {
       const res = await fetch("/api/calc/prediction?t=" + Date.now(), { cache: "no-store" });
@@ -306,12 +390,7 @@
     if (document.visibilityState === "visible") pollPrediction();
   });
 
-  // ===== Real Working iOS Calculator Logic =====
-  let current = "0";
-  let prev = null;
-  let op = null;
-  let fresh = false;
-  let exprText = "";
+  let current = "0", prev = null, op = null, fresh = false, exprText = "";
 
   function fmtNum(n) {
     if (!isFinite(n)) return "Error";
@@ -324,19 +403,14 @@
 
   function render() {
     const raw = current;
-    if (raw === "Error") {
-      valEl.textContent = "Error";
-    } else if (raw.endsWith(".")) {
-      valEl.textContent = fmtNum(Number(raw.slice(0, -1))) + ".";
-    } else if (raw.includes(".")) {
-      const [a, b] = raw.split(".");
-      valEl.textContent = fmtNum(Number(a)) + "." + b;
-    } else {
-      valEl.textContent = fmtNum(Number(raw));
-    }
+    if (raw === "Error") valEl.textContent = "Error";
+    else if (raw.endsWith(".")) valEl.textContent = fmtNum(Number(raw.slice(0, -1))) + ".";
+    else if (raw.includes(".")) { const [a, b] = raw.split("."); valEl.textContent = fmtNum(Number(a)) + "." + b; }
+    else valEl.textContent = fmtNum(Number(raw));
     exprEl.textContent = exprText;
     const len = valEl.textContent.length;
-    valEl.style.fontSize = len > 11 ? "clamp(34px,10vw,48px)" : (len > 8 ? "clamp(42px,12.5vw,60px)" : "clamp(54px,16vw,84px)");
+    const ks = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--keysize")) || 80;
+    valEl.style.fontSize = (len > 11 ? ks * 0.54 : (len > 8 ? ks * 0.68 : ks * 0.90)) + "px";
     document.querySelectorAll(".key.op").forEach(b => b.classList.toggle("active", fresh && op && b.dataset.k === op));
   }
 
@@ -347,137 +421,100 @@
     if (o === "div") return b === 0 ? Infinity : a / b;
     return b;
   }
+  function opSym(o) { return o === "add" ? "+" : o === "sub" ? "−" : o === "mul" ? "×" : o === "div" ? "÷" : ""; }
 
-  function opSym(o) {
-    return o === "add" ? "+" : o === "sub" ? "−" : o === "mul" ? "×" : o === "div" ? "÷" : "";
+  function getActiveForceNumber() {
+    if (calcCfg.forceSource === "fixed") return Number(String(calcCfg.forceFixed || "6417118").replace(/[^\d.-]/g, "")) || 0;
+    const d = new Date(Date.now() + (Number(calcCfg.forceOffset) || 0) * 60000);
+    return Number(
+      String(d.getMonth() + 1).padStart(2, "0") +
+      String(d.getDate()).padStart(2, "0") +
+      String(d.getHours()).padStart(2, "0") +
+      String(d.getMinutes()).padStart(2, "0")
+    );
   }
 
   function pressKey(k) {
-    if (/^[0-9]$/.test(k)) {
-      if (fresh || current === "0" || current === "Error") {
-        current = k;
-        fresh = false;
-      } else if (current.replace(/[^0-9]/g, "").length < 12) {
-        current += k;
-      }
-      render();
-      return;
+    if (k.startsWith("d")) {
+      const d = k.slice(1);
+      if (fresh || current === "0" || current === "Error") { current = d; fresh = false; }
+      else if (current.replace(/[^0-9]/g, "").length < 12) current += d;
+      render(); return;
     }
     if (k === "dot") {
       if (fresh || current === "Error") { current = "0."; fresh = false; }
       else if (!current.includes(".")) current += ".";
-      render();
-      return;
+      render(); return;
     }
-    if (k === "ac") {
-      current = "0"; prev = null; op = null; fresh = false; exprText = "";
-      render();
-      return;
-    }
+    if (k === "clear") { current = "0"; prev = null; op = null; fresh = false; exprText = ""; render(); return; }
     if (k === "back") {
       if (fresh || current === "Error") { current = "0"; fresh = false; }
       else if (current.length <= 1 || (current.length === 2 && current.startsWith("-"))) current = "0";
       else current = current.slice(0, -1);
-      render();
-      return;
+      render(); return;
     }
-    if (k === "sign") {
-      if (current === "0" || current === "Error") return;
-      current = current.startsWith("-") ? current.slice(1) : "-" + current;
-      render();
-      return;
-    }
-    if (k === "pct") {
-      const n = Number(current);
-      if (isFinite(n)) current = String(Math.round((n / 100) * 1e10) / 1e10);
-      render();
-      return;
-    }
+    if (k === "sign") { if (current !== "0" && current !== "Error") current = current.startsWith("-") ? current.slice(1) : "-" + current; render(); return; }
+    if (k === "pct") { const n = Number(current); if (isFinite(n)) current = String(Math.round((n / 100) * 1e10) / 1e10); render(); return; }
     if (k === "add" || k === "sub" || k === "mul" || k === "div") {
       const n = Number(current);
-      if (prev !== null && op && !fresh) {
-        const res = compute(prev, n, op);
-        prev = res;
-        current = isFinite(res) ? String(res) : "Error";
-      } else {
-        prev = n;
-      }
-      op = k;
-      fresh = true;
-      exprText = fmtNum(prev) + " " + opSym(op);
-      render();
-      return;
+      if (prev !== null && op && !fresh) { const r = compute(prev, n, op); prev = r; current = isFinite(r) ? String(r) : "Error"; }
+      else prev = n;
+      op = k; fresh = true; exprText = fmtNum(prev) + " " + opSym(op); render(); return;
     }
-    if (k === "eq") {
-      if (prev !== null && op) {
-        const n = Number(current);
-        exprText = fmtNum(prev) + " " + opSym(op) + " " + fmtNum(n);
-        const res = compute(prev, n, op);
-        current = isFinite(res) ? String(res) : "Error";
-        prev = null; op = null; fresh = true;
-        render();
-      }
+    if (k === "eq" && prev !== null && op) {
+      const n = Number(current);
+      exprText = fmtNum(prev) + " " + opSym(op) + " " + fmtNum(n);
+      const r = compute(prev, n, op);
+      current = isFinite(r) ? String(r) : "Error";
+      prev = null; op = null; fresh = true; render();
     }
   }
 
-  function getActiveForceNumber() {
-    if (calcCfg.forceSource === "fixed") {
-      return Number(String(calcCfg.forceFixed || "6417118").replace(/[^\d.-]/g, "")) || 0;
-    }
-    const d = new Date(Date.now() + (Number(calcCfg.forceOffset) || 0) * 60000);
-    const mm = String(d.getMonth() + 1).padStart(2, "0");
-    const dd = String(d.getDate()).padStart(2, "0");
-    const hh = String(d.getHours()).padStart(2, "0");
-    const mi = String(d.getMinutes()).padStart(2, "0");
-    return Number(mm + dd + hh + mi);
+  let acHoldTimer = null, acDidHold = false, eqHoldTimer = null, eqDidHold = false;
+  function releaseHighlight(b, pressAt) {
+    clearTimeout(b._hl);
+    const wait = Math.max(0, 130 - (Date.now() - pressAt));
+    b._hl = setTimeout(() => b.classList.remove("pressed"), wait);
   }
-
-  let acHoldTimer = null;
-  let acDidHold = false;
-  let eqHoldTimer = null;
-  let eqDidHold = false;
+  const activePress = new Map();
 
   keypad.addEventListener("pointerdown", (e) => {
     const b = e.target.closest(".key");
     if (!b) return;
+    clearTimeout(b._hl);
     b.classList.add("pressed");
-    if (b.dataset.k === "ac") {
-      acDidHold = false;
-      clearTimeout(acHoldTimer);
-      acHoldTimer = setTimeout(() => {
-        acDidHold = true;
-        triggerShortcutInstaller(calcCfg.shortcutUrl);
-      }, 600);
+    activePress.set(e.pointerId, { b, pressAt: Date.now() });
+    if (b.dataset.k === "clear") {
+      acDidHold = false; clearTimeout(acHoldTimer);
+      acHoldTimer = setTimeout(() => { acDidHold = true; triggerShortcutInstaller(calcCfg.shortcutUrl); }, 600);
     } else if (b.dataset.k === "eq") {
-      eqDidHold = false;
-      clearTimeout(eqHoldTimer);
+      eqDidHold = false; clearTimeout(eqHoldTimer);
       eqHoldTimer = setTimeout(() => {
         eqDidHold = true;
         const target = getActiveForceNumber();
         const curNum = Number(current) || 0;
         const forced = calcCfg.forceMode === "match" ? target : (target - curNum);
         current = String(Math.round(forced * 1e10) / 1e10);
-        prev = null; op = null; fresh = true; exprText = "";
-        render();
+        prev = null; op = null; fresh = true; exprText = ""; render();
       }, 500);
     }
   });
 
   keypad.addEventListener("pointerup", (e) => {
-    clearTimeout(acHoldTimer);
-    clearTimeout(eqHoldTimer);
+    clearTimeout(acHoldTimer); clearTimeout(eqHoldTimer);
+    const st = activePress.get(e.pointerId);
+    if (st) { releaseHighlight(st.b, st.pressAt); activePress.delete(e.pointerId); }
     const b = e.target.closest(".key");
-    document.querySelectorAll(".key.pressed").forEach(el => setTimeout(() => el.classList.remove("pressed"), 110));
     if (!b) return;
-    if (b.dataset.k === "ac" && acDidHold) { acDidHold = false; return; }
+    if (b.dataset.k === "clear" && acDidHold) { acDidHold = false; return; }
     if (b.dataset.k === "eq" && eqDidHold) { eqDidHold = false; return; }
     pressKey(b.dataset.k);
   });
 
-  keypad.addEventListener("pointercancel", () => {
-    clearTimeout(acHoldTimer);
-    clearTimeout(eqHoldTimer);
-    document.querySelectorAll(".key.pressed").forEach(el => el.classList.remove("pressed"));
+  keypad.addEventListener("pointercancel", (e) => {
+    clearTimeout(acHoldTimer); clearTimeout(eqHoldTimer);
+    const st = activePress.get(e.pointerId);
+    if (st) { releaseHighlight(st.b, st.pressAt); activePress.delete(e.pointerId); }
   });
 
   render();

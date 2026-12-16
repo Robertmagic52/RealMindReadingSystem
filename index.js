@@ -956,6 +956,15 @@ app.get('/calc', (req, res) => {
   }
 });
 
+app.get('/notes', (req, res) => {
+  const notesPath = path.join(__dirname, 'notes.html');
+  if (fs.existsSync(notesPath)) {
+    res.sendFile(notesPath);
+  } else {
+    res.status(404).send('notes.html not found.');
+  }
+});
+
 app.get('/aurakit.js', (req, res) => {
   const akPath = path.join(__dirname, 'aurakit.js');
   if (fs.existsSync(akPath)) {

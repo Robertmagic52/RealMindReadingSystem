@@ -1091,57 +1091,11 @@
     }
 
     function openFakeNotesInput() {
-      const ov = document.getElementById('fakeNotesOverlay');
-      const dateEl = document.getElementById('fakeNotesDate');
-      const ta = document.getElementById('fakeNotesTextarea');
-      const sel = document.getElementById('fakeNotesTargetSel');
-      if (sel) sel.value = selectedCalcPredType || 'google_maps';
-      if (dateEl) {
-        const d = new Date();
-        dateEl.textContent = d.toLocaleDateString([], { month: 'long', day: 'numeric', year: 'numeric' }) + ' at ' + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-      }
-      if (ov) ov.classList.remove('hidden');
-      if (ta) { ta.value = ''; setTimeout(() => ta.focus(), 60); }
-    }
-
-    function closeFakeNotesInput() {
-      const ov = document.getElementById('fakeNotesOverlay');
-      const ta = document.getElementById('fakeNotesTextarea');
-      if (ta) ta.blur();
-      if (ov) ov.classList.add('hidden');
-    }
-
-    async function sendFakeNotesPrediction() {
-      const ta = document.getElementById('fakeNotesTextarea');
-      const sel = document.getElementById('fakeNotesTargetSel');
-      const btn = document.getElementById('fakeNotesCheckBtn');
-      const val = (ta && ta.value || '').trim();
-      if (!val) return;
-      const pType = (sel && sel.value) || selectedCalcPredType || 'google_maps';
-      const notesShortcutName = (document.getElementById('calc-notes-shortcut-name')?.value || '').trim() || 'Enigma Note';
-      const payload = {
-        id: 'pred_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-        type: pType,
-        value: val,
-        url: pType === 'url' ? val : '',
-        notesShortcutName,
-        ts: Date.now()
-      };
-      if (calcBtLink && calcBtLink.connected) {
-        try { await calcBtLink.send('prediction', payload); } catch (_) {}
-      }
-      try {
-        await fetch('/api/calc/prediction', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
-      } catch (_) {}
-      if (window.Aura && window.Aura.haptic) { try { Aura.haptic('selection'); } catch (_) {} }
-      if (btn) {
-        btn.style.opacity = '0.5';
-        setTimeout(() => { btn.style.opacity = '1'; }, 240);
-      }
+      const target = selectedCalcPredType || localStorage.getItem('psp_calc_pred_type') || 'google_maps';
+      try { localStorage.setItem('psp_calc_pred_type', target); } catch (_) {}
+      const ns = (document.getElementById('calc-notes-shortcut-name')?.value || '').trim();
+      if (ns) { try { localStorage.setItem('psp_calc_notes_sc', ns); } catch (_) {} }
+      window.location.href = '/notes?target=' + encodeURIComponent(target);
     }
 
     function initCalcBtHost() {
@@ -1167,6 +1121,7 @@
 
     function selectCalcPredType(type) {
       selectedCalcPredType = type;
+      try { localStorage.setItem('psp_calc_pred_type', type); } catch (_) {}
       document.querySelectorAll('.calc-ptype-btn').forEach(btn => {
         const active = btn.getAttribute('data-ptype') === type;
         btn.className = active
@@ -1317,27 +1272,5 @@
     initCalcBtHost();
     loadAllData();
   </script>
-  <!-- Full-Screen Authentic Dark iOS Fake Notes Secret Input -->
-  <div id="fakeNotesOverlay" class="hidden fixed inset-0 z-50 bg-black text-white flex flex-col" style="padding-top:env(safe-area-inset-top,14px);padding-bottom:env(safe-area-inset-bottom,14px);font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text',system-ui,sans-serif;">
-    <div class="flex items-center justify-between px-4 py-3">
-      <button type="button" onclick="closeFakeNotesInput()" class="flex items-center gap-1 text-[#e0b83a] text-[17px] font-normal">
-        <span style="font-size:24px;line-height:1;">‹</span> Notes
-      </button>
-      <div class="flex items-center gap-3">
-        <select id="fakeNotesTargetSel" class="bg-transparent text-xs text-white/40 border-0 outline-none">
-          <option value="google_maps" class="bg-black text-white">Maps</option>
-          <option value="apple_maps" class="bg-black text-white">Apple Maps</option>
-          <option value="notes" class="bg-black text-white">Notes</option>
-          <option value="safari_search" class="bg-black text-white">Safari</option>
-          <option value="calc_result" class="bg-black text-white">Calc</option>
-          <option value="url" class="bg-black text-white">URL</option>
-        </select>
-        <button type="button" id="fakeNotesCheckBtn" onclick="sendFakeNotesPrediction()" aria-label="Done" class="w-9 h-9 rounded-full bg-[#e0b83a] text-black flex items-center justify-center font-bold text-lg active:scale-90 transition">✓</button>
-      </div>
-    </div>
-    <div id="fakeNotesDate" class="text-center text-[12px] text-white/40 pb-2"></div>
-    <textarea id="fakeNotesTextarea" placeholder="" class="flex-1 w-full bg-transparent text-white text-[22px] font-semibold px-5 py-2 outline-none resize-none leading-snug" autocapitalize="sentences" autocomplete="off"></textarea>
-  </div>
-
 </body>
 </html>
