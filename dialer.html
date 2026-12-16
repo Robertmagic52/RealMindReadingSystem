@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#000000">
+<title>Phone</title>
+<script src="/aurakit.js"></script>
+<style>
+  :root{
+    color-scheme:dark;
+    --bg:#000000;
+    --key:#333336;
+    --key-active:#5a5a5e;
+    --green:#30d158;
+    --fg:#ffffff;
+    --sub:rgba(255,255,255,0.62);
+    --tab-bg:rgba(22,22,24,0.92);
+    --blue:#0a84ff;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;}
+  html,body{
+    margin:0;padding:0;width:100%;height:100%;
+    background:var(--bg);color:var(--fg);
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text",system-ui,sans-serif;
+    overflow:hidden;touch-action:manipulation;
+  }
+  .app{
+    position:fixed;inset:0;display:flex;flex-direction:column;justify-content:space-between;
+    max-width:440px;margin:0 auto;
+    padding-top:max(50px, env(safe-area-inset-top, 50px));
+    padding-bottom:max(12px, env(safe-area-inset-bottom, 12px));
+  }
+  .num-wrap{
+    flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    padding:0 24px;min-height:84px;
+  }
+  .num-display{
+    font-size:34px;font-weight:400;letter-spacing:0.4px;
+    color:var(--fg);text-align:center;line-height:1.15;
+    min-height:42px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  .add-num{
+    margin-top:6px;font-size:15px;font-weight:400;color:var(--blue);
+    opacity:0;pointer-events:none;transition:opacity .15s ease;
+  }
+  .add-num.show{opacity:1;}
+  .pad-wrap{
+    display:flex;flex-direction:column;align-items:center;
+    padding:0 26px 14px;
+  }
+  .pad{
+    display:grid;grid-template-columns:repeat(3, 78px);
+    gap:15px 24px;justify-content:center;align-items:center;
+  }
+  .dkey{
+    position:relative;width:78px;height:78px;border-radius:50%;border:0;
+    background:var(--key);color:var(--fg);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    cursor:pointer;padding:0;font-family:inherit;
+    transition:background-color .16s ease, transform .12s ease;
+  }
+  .dkey.pressed{background:var(--key-active);transform:scale(0.96);}
+  .dkey .dig{font-size:34px;font-weight:400;line-height:1;margin-top:-2px;}
+  .dkey .sub{
+    font-size:9.5px;font-weight:700;letter-spacing:1.6px;
+    color:rgba(255,255,255,0.88);margin-top:2px;line-height:1;min-height:10px;
+  }
+  .dkey[data-d="*"] .dig{font-size:44px;margin-top:10px;}
+  .dkey[data-d="#"] .dig{font-size:32px;margin-top:0;}
+  .dkey[data-d="0"] .sub{font-size:13px;letter-spacing:0;font-weight:500;margin-top:0;}
+  /* Discreet phone-number peek micro-dot (matching NotesLockScreen style) */
+  .dkey .peek-dot{
+    position:absolute;bottom:7px;left:50%;transform:translateX(-50%);
+    width:4.5px;height:4.5px;border-radius:50%;
+    background:rgba(255,255,255,0.72);
+    opacity:0;pointer-events:none;transition:opacity .14s ease;
+  }
+  .dkey.has-dot .peek-dot{opacity:1;}
+  .call-row{
+    display:grid;grid-template-columns:78px 78px 78px;
+    gap:0 24px;align-items:center;justify-items:center;
+    margin-top:16px;
+  }
+  .call-btn{
+    width:78px;height:78px;border-radius:50%;border:0;
+    background:var(--green);color:#fff;
+    display:flex;align-items:center;justify-content:center;
+    cursor:pointer;transition:filter .14s ease, transform .12s ease;
+  }
+  .call-btn:active{filter:brightness(0.85);transform:scale(0.95);}
+  .call-btn svg{width:34px;height:34px;fill:#fff;}
+  .del-btn{
+    width:48px;height:48px;border:0;background:transparent;
+    color:rgba(255,255,255,0.65);display:flex;align-items:center;justify-content:center;
+    cursor:pointer;opacity:0;pointer-events:none;transition:opacity .15s ease;
+  }
+  .del-btn.show{opacity:1;pointer-events:auto;}
+  .del-btn svg{width:28px;height:28px;}
+  .tabbar{
+    display:grid;grid-template-columns:repeat(5,1fr);
+    padding:8px 6px 2px;border-top:0.5px solid rgba(255,255,255,0.12);
+    background:var(--tab-bg);
+  }
+  .tab{
+    display:flex;flex-direction:column;align-items:center;gap:3px;
+    font-size:10px;color:rgba(255,255,255,0.45);
+  }
+  .tab.active{color:var(--blue);}
+  .tab svg{width:22px;height:22px;}
+  /* Locked scrollable AI Summary Peek */
+  .summary-backdrop{position:fixed;inset:0;z-index:9998;background:rgba(0,0,0,0.4);display:none;}
+  .summary-backdrop.show{display:block;}
+  .summary-peek{
+    position:fixed;left:50%;top:46%;transform:translate(-50%,-50%) scale(0.95);
+    z-index:9999;min-width:260px;max-width:90vw;max-height:76vh;overflow-y:auto;-webkit-overflow-scrolling:touch;
+    padding:16px 20px;border-radius:20px;
+    background:rgba(18,18,22,0.95);
+    -webkit-backdrop-filter:blur(28px) saturate(180%);backdrop-filter:blur(28px) saturate(180%);
+    border:0.5px solid rgba(255,255,255,0.16);box-shadow:0 18px 48px rgba(0,0,0,0.7);
+    color:#fff;text-align:left;opacity:0;pointer-events:none;
+    transition:opacity .15s ease,transform .15s ease;
+  }
+  .summary-peek.show{opacity:1;transform:translate(-50%,-50%) scale(1);pointer-events:auto;}
+  .summary-peek-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;}
+  .summary-peek-hdr{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#30d158;}
+  .summary-peek-close{background:rgba(255,255,255,0.12);border:0;color:#fff;width:26px;height:26px;border-radius:50%;font-size:14px;display:flex;align-items:center;justify-content:center;cursor:pointer;}
+  .summary-peek-body{font-size:15px;line-height:1.45;color:#fff;white-space:pre-wrap;word-break:break-word;}
+</style>
+</head>
+<body>
+<div class="summary-backdrop" id="summaryBackdrop"></div>
+<div class="summary-peek" id="summaryPeek" aria-hidden="true">
+  <div class="summary-peek-top">
+    <div class="summary-peek-hdr">AI SUMMARY</div>
+    <button type="button" class="summary-peek-close" id="summaryCloseBtn" aria-label="Close">✕</button>
+  </div>
+  <div class="summary-peek-body" id="summaryPeekBody">No AI summary yet.</div>
+</div>
+
+<div class="app">
+  <div class="num-wrap">
+    <div class="num-display" id="numDisplay"></div>
+    <div class="add-num" id="addNumLabel">Add Number</div>
+  </div>
+
+  <div class="pad-wrap">
+    <div class="pad" id="dialPad">
+      <button class="dkey" data-d="1"><span class="dig">1</span><span class="sub"></span><span class="peek-dot"></span></button>
+      <button class="dkey" data-d="2"><span class="dig">2</span><span class="sub">ABC</span><span class="peek-dot"></span></button>
+      <button class="dkey" data-d="3"><span class="dig">3</span><span class="sub">DEF</span><span class="peek-dot"></span></button>
+
+      <button class="dkey" data-d="4"><span class="dig">4</span><span class="sub">GHI</span><span class="peek-dot"></span></button>
+      <button class="dkey" data-d="5"><span class="dig">5</span><span class="sub">JKL</span><span class="peek-dot"></span></button>
+      <button class="dkey" data-d="6"><span class="dig">6</span><span class="sub">MNO</span><span class="peek-dot"></span></button>
+
+      <button class="dkey" data-d="7"><span class="dig">7</span><span class="sub">PQRS</span><span class="peek-dot"></span></button>
+      <button class="dkey" data-d="8"><span class="dig">8</span><span class="sub">TUV</span><span class="peek-dot"></span></button>
+      <button class="dkey" data-d="9"><span class="dig">9</span><span class="sub">WXYZ</span><span class="peek-dot"></span></button>
+
+      <button class="dkey" data-d="*"><span class="dig">*</span><span class="sub"></span><span class="peek-dot"></span></button>
+      <button class="dkey" data-d="0"><span class="dig">0</span><span class="sub">+</span><span class="peek-dot"></span></button>
+      <button class="dkey" data-d="#"><span class="dig">#</span><span class="sub"></span><span class="peek-dot"></span></button>
+    </div>
+
+    <div class="call-row">
+      <div></div>
+      <button class="call-btn" id="callBtn" aria-label="Call">
+        <svg viewBox="0 0 24 24"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24c1.12.37 2.33.57 3.57.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.61 21 3 13.39 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.24.2 2.45.57 3.57a1 1 0 0 1-.25 1.02l-2.2 2.2z"/></svg>
+      </button>
+      <button class="del-btn" id="delBtn" aria-label="Delete">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M22 3H7c-.69 0-1.23.35-1.59.88L0 12l5.41 8.11c.36.53.9.89 1.59.89h15c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-3 12.59L17.59 17 14 13.41 10.41 17 9 15.59 12.59 12 9 8.41 10.41 7 14 10.59 17.59 7 19 8.41 15.41 12 19 15.59z"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="tabbar" aria-hidden="true">
+    <div class="tab"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg><span>Favorites</span></div>
+    <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Recents</span></div>
+    <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5c1.5-3.2 4.2-4.5 7-4.5s5.5 1.3 7 4.5"/></svg><span>Contacts</span></div>
+    <div class="tab active"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="6" cy="5" r="1.8"/><circle cx="12" cy="5" r="1.8"/><circle cx="18" cy="5" r="1.8"/><circle cx="6" cy="10.5" r="1.8"/><circle cx="12" cy="10.5" r="1.8"/><circle cx="18" cy="10.5" r="1.8"/><circle cx="6" cy="16" r="1.8"/><circle cx="12" cy="16" r="1.8"/><circle cx="18" cy="16" r="1.8"/><circle cx="12" cy="21" r="1.8"/></svg><span>Keypad</span></div>
+    <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6.5" cy="12" r="3.5"/><circle cx="17.5" cy="12" r="3.5"/><line x1="6.5" y1="15.5" x2="17.5" y2="15.5"/></svg><span>Voicemail</span></div>
+  </div>
+</div>
+
+<script>
+"use strict";
+(() => {
+  const numDisplay = document.getElementById("numDisplay");
+  const addNumLabel = document.getElementById("addNumLabel");
+  const delBtn = document.getElementById("delBtn");
+  const callBtn = document.getElementById("callBtn");
+  const dialPad = document.getElementById("dialPad");
+  const summaryPeek = document.getElementById("summaryPeek");
+  const summaryPeekBody = document.getElementById("summaryPeekBody");
+  const summaryBackdrop = document.getElementById("summaryBackdrop");
+  const summaryCloseBtn = document.getElementById("summaryCloseBtn");
+
+  let dialed = "";
+  let targetPhoneDigits = localStorage.getItem("psp_latest_phone_digits") || "";
+  let cachedSummaryText = localStorage.getItem("psp_latest_summary_peek") || "";
+
+  function formatPhone(raw) {
+    const d = raw.replace(/[^0-9+*#]/g, "");
+    if (!/^\d+$/.test(d)) return d;
+    if (d.length <= 3) return d;
+    if (d.length <= 6) return `(${d.slice(0, 3)}) ${d.slice(3)}`;
+    if (d.length <= 10) return `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`;
+    if (d.length === 11 && d.startsWith("1")) return `1 (${d.slice(1, 4)}) ${d.slice(4, 7)}-${d.slice(7)}`;
+    return d;
+  }
+
+  function updatePeekDot() {
+    document.querySelectorAll(".dkey").forEach(k => k.classList.remove("has-dot"));
+    if (!targetPhoneDigits) return;
+    const idx = dialed.replace(/\D/g, "").length;
+    if (idx >= targetPhoneDigits.length) return;
+    const nextDigit = targetPhoneDigits[idx];
+    const keyEl = dialPad.querySelector(`.dkey[data-d="${nextDigit}"]`);
+    if (keyEl) keyEl.classList.add("has-dot");
+  }
+
+  function render() {
+    numDisplay.textContent = formatPhone(dialed);
+    numDisplay.style.fontSize = dialed.length > 13 ? "24px" : (dialed.length > 10 ? "28px" : "34px");
+    const has = dialed.length > 0;
+    addNumLabel.classList.toggle("show", has);
+    delBtn.classList.toggle("show", has);
+    updatePeekDot();
+  }
+
+  function formatSummary(s) {
+    if (!s || typeof s !== "object") return "No AI summary yet.";
+    const lines = [];
+    if (s.name) lines.push("Name: " + s.name);
+    if (s.phone) lines.push("Phone: " + s.phone);
+    if (s.dob) lines.push("DOB: " + s.dob + (s.starSign ? " (" + s.starSign + ")" : "") + (s.birthDayOfWeek ? " · " + s.birthDayOfWeek : ""));
+    if (s.estimatedLocation) lines.push("Location: " + s.estimatedLocation);
+    if (s.keyPerson) lines.push("Key Person: " + s.keyPerson + (s.keyPersonRelationship ? " (" + s.keyPersonRelationship + ")" : ""));
+    if (s.pets) lines.push("Pets: " + s.pets);
+    if (s.historicalEvent) lines.push("Event: " + s.historicalEvent);
+    if (s.nuggetNamePerson) lines.push("Person Note: " + s.nuggetNamePerson);
+    if (s.nuggetLingeringTask) lines.push("Task: " + s.nuggetLingeringTask);
+    if (s.nuggetLateThought) lines.push("Thought: " + s.nuggetLateThought);
+    if (s.extraDetails) lines.push("Details: " + s.extraDetails);
+    if (!lines.length && s.text) lines.push(s.text);
+    return lines.join("\n") || "No AI summary yet.";
+  }
+
+  async function refreshLatestSummary() {
+    try {
+      const r = await fetch("/api/summaries/latest?t=" + Date.now(), { cache: "no-store" });
+      if (!r.ok) return;
+      const d = await r.json();
+      const s = (d && (d.summary || d.data || d)) || null;
+      if (s && (s.name || s.phone || s.text || s.dob || s.estimatedLocation)) {
+        cachedSummaryText = formatSummary(s);
+        try { localStorage.setItem("psp_latest_summary_peek", cachedSummaryText); } catch (_) {}
+        const rawPhone = String(s.phone || "").replace(/\D/g, "");
+        if (rawPhone) {
+          targetPhoneDigits = rawPhone.length === 11 && rawPhone.startsWith("1") ? rawPhone.slice(1) : rawPhone;
+          try { localStorage.setItem("psp_latest_phone_digits", targetPhoneDigits); } catch (_) {}
+          updatePeekDot();
+        }
+      }
+    } catch (_) {}
+  }
+  refreshLatestSummary();
+  setInterval(refreshLatestSummary, 6000);
+
+  function closeSummaryPeek() {
+    summaryPeek.classList.remove("show");
+    summaryPeek.setAttribute("aria-hidden", "true");
+    summaryBackdrop.classList.remove("show");
+  }
+  summaryBackdrop.addEventListener("click", closeSummaryPeek);
+  summaryCloseBtn.addEventListener("click", closeSummaryPeek);
+
+  let zeroTimer = null, zeroHeld = false;
+  dialPad.addEventListener("pointerdown", (e) => {
+    const b = e.target.closest(".dkey");
+    if (!b) return;
+    b.classList.add("pressed");
+    if (b.dataset.d === "0") {
+      zeroHeld = false;
+      clearTimeout(zeroTimer);
+      zeroTimer = setTimeout(() => {
+        zeroHeld = true;
+        summaryPeekBody.textContent = cachedSummaryText || "No AI summary yet.";
+        summaryPeek.classList.add("show");
+        summaryPeek.setAttribute("aria-hidden", "false");
+        summaryBackdrop.classList.add("show");
+        if (window.AuraKit && AuraKit.haptics && typeof AuraKit.haptics.light === "function") {
+          try { AuraKit.haptics.light(); } catch (_) {}
+        } else if (window.Aura && window.Aura.haptic) {
+          try { Aura.haptic("impact", { style: "light" }); } catch (_) {}
+        }
+        refreshLatestSummary();
+      }, 400);
+    }
+  });
+
+  dialPad.addEventListener("pointerup", (e) => {
+    clearTimeout(zeroTimer);
+    document.querySelectorAll(".dkey.pressed").forEach(el => setTimeout(() => el.classList.remove("pressed"), 90));
+    const b = e.target.closest(".dkey");
+    if (!b) return;
+    if (b.dataset.d === "0" && zeroHeld) { zeroHeld = false; return; }
+    if (dialed.length < 18) {
+      dialed += b.dataset.d;
+      render();
+    }
+  });
+
+  dialPad.addEventListener("pointercancel", () => {
+    clearTimeout(zeroTimer);
+    document.querySelectorAll(".dkey.pressed").forEach(el => el.classList.remove("pressed"));
+  });
+
+  delBtn.addEventListener("click", () => {
+    if (!dialed) return;
+    dialed = dialed.slice(0, -1);
+    render();
+  });
+
+  callBtn.addEventListener("click", () => {
+    const clean = dialed.replace(/[^0-9+*#]/g, "");
+    if (!clean) return;
+    window.location.href = "tel:" + clean;
+  });
+
+  // Two-finger swipe down anywhere exits back to /history
+  let twoStartY = 0, twoActive = false;
+  document.addEventListener("touchstart", (e) => {
+    if (e.touches && e.touches.length === 2) {
+      twoStartY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+      twoActive = true;
+    } else {
+      twoActive = false;
+    }
+  }, { passive: true });
+  document.addEventListener("touchmove", (e) => {
+    if (!twoActive || !e.touches || e.touches.length !== 2) return;
+    const curY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+    if (curY - twoStartY >= 58) {
+      twoActive = false;
+      window.location.href = "/history";
+    }
+  }, { passive: true });
+  document.addEventListener("touchend", () => { twoActive = false; }, { passive: true });
+
+  render();
+})();
+</script>
+</body>
+</html>

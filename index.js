@@ -965,6 +965,15 @@ app.get('/notes', (req, res) => {
   }
 });
 
+app.get('/dialer', (req, res) => {
+  const dialerPath = path.join(__dirname, 'dialer.html');
+  if (fs.existsSync(dialerPath)) {
+    res.sendFile(dialerPath);
+  } else {
+    res.status(404).send('dialer.html not found.');
+  }
+});
+
 app.get('/aurakit.js', (req, res) => {
   const akPath = path.join(__dirname, 'aurakit.js');
   if (fs.existsSync(akPath)) {
