@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Control Panel</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/aurakit.js"></script>
   <style>
     .safe-top {
       padding-top: calc(max(env(safe-area-inset-top, 0px), 64px) + 1.5rem);
@@ -16,9 +17,10 @@
   <div class="max-w-4xl mx-auto px-6 pb-12 safe-top">
     
     <!-- Main Top Navigation -->
-    <nav class="flex items-center gap-2 mb-10 border-b border-white/10 pb-4">
+    <nav class="flex items-center gap-2 mb-10 border-b border-white/10 pb-4 flex-wrap">
       <button id="nav-data-btn" onclick="switchMainView('data')" class="px-4 py-2 text-sm font-semibold rounded-lg transition bg-white/10 text-white">AI Summaries</button>
       <button id="nav-portal-btn" onclick="switchMainView('portal')" class="px-4 py-2 text-sm font-semibold rounded-lg transition text-slate-400 hover:text-white hover:bg-white/5">Portal Controller</button>
+      <button id="nav-calc-btn" onclick="switchMainView('calc')" class="px-4 py-2 text-sm font-semibold rounded-lg transition text-slate-400 hover:text-white hover:bg-white/5">Calc Clip</button>
       <button id="nav-settings-btn" onclick="switchMainView('settings')" class="px-4 py-2 text-sm font-semibold rounded-lg transition text-slate-400 hover:text-white hover:bg-white/5">Settings</button>
     </nav>
 
@@ -80,6 +82,67 @@
         <button id="btn-save-portal" onclick="savePortalData(this)" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl py-4 shadow-lg shadow-indigo-900/20 transition active:scale-[0.98]">
           Save All Changes
         </button>
+      </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- VIEW 2.5: CALCULATOR APP CLIP & PREDICTIONS-->
+    <!-- ========================================== -->
+    <div id="view-calc" class="hidden">
+      <header class="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 class="text-xl font-semibold tracking-tight text-white">Calculator App Clip</h1>
+          <p class="text-xs text-slate-400 mt-1">Auto-open your Shortcut in Safari on launch and send instant predictions to Maps, Notes, or Safari.</p>
+        </div>
+        <span id="calc-bt-badge" class="text-[11px] font-semibold px-3 py-1 rounded-full bg-white/5 border border-white/10 text-slate-400">BT Direct: Standby</span>
+      </header>
+
+      <div class="space-y-6 max-w-lg">
+        <!-- App Clip URL -->
+        <div class="bg-black/30 border border-white/10 rounded-xl p-4">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <label class="text-xs font-semibold text-slate-400 uppercase tracking-wider">App Clip Page URL</label>
+            <button onclick="copyCalcClipUrl(this)" class="text-xs font-semibold text-indigo-400 hover:text-indigo-300">Copy URL</button>
+          </div>
+          <code id="calc-clip-url" class="block text-xs text-slate-300 break-all bg-black/50 border border-white/10 rounded-lg px-3 py-2"></code>
+        </div>
+
+        <!-- Live Prediction Sender -->
+        <div class="bg-black/30 border border-white/10 rounded-xl p-4 space-y-3">
+          <label class="text-xs font-semibold text-slate-400 uppercase tracking-wider block">Send Live Prediction (Opens Immediately)</label>
+          <div class="flex flex-wrap gap-2" id="calc-pred-types">
+            <button type="button" data-ptype="google_maps" onclick="selectCalcPredType('google_maps')" class="calc-ptype-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white">Google Maps</button>
+            <button type="button" data-ptype="apple_maps" onclick="selectCalcPredType('apple_maps')" class="calc-ptype-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-white/5 text-slate-300">Apple Maps</button>
+            <button type="button" data-ptype="notes" onclick="selectCalcPredType('notes')" class="calc-ptype-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-white/5 text-slate-300">Apple Notes</button>
+            <button type="button" data-ptype="safari_search" onclick="selectCalcPredType('safari_search')" class="calc-ptype-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-white/5 text-slate-300">Google Search</button>
+            <button type="button" data-ptype="url" onclick="selectCalcPredType('url')" class="calc-ptype-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-white/5 text-slate-300">Custom URL</button>
+          </div>
+          <input type="text" id="calc-pred-value" placeholder="Location, word, note text, or URL..." class="w-full bg-black/50 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-slate-200 focus:outline-none focus:border-indigo-500/50 transition">
+          <button id="btn-send-calc-pred" onclick="sendCalcPrediction(this)" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl py-3.5 transition active:scale-[0.98]">
+            Send Prediction Now
+          </button>
+          <div id="calc-pred-status" class="text-xs text-slate-400 min-h-[16px]"></div>
+        </div>
+
+        <!-- Auto-Open Shortcut Config -->
+        <div class="bg-black/30 border border-white/10 rounded-xl p-4 space-y-3">
+          <label class="text-xs font-semibold text-slate-400 uppercase tracking-wider block">Shortcut Auto-Open Settings</label>
+          <div>
+            <label class="text-[11px] text-slate-400 block mb-1">Website / iCloud Shortcut URL (auto-opens in Safari on clip open)</label>
+            <input type="text" id="calc-shortcut-url" placeholder="https://www.icloud.com/shortcuts/..." class="w-full bg-black/50 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-slate-200 focus:outline-none focus:border-indigo-500/50 transition">
+          </div>
+          <label class="flex items-center justify-between text-xs text-slate-300 cursor-pointer">
+            <span>Auto-open in Safari the moment /calc opens</span>
+            <input type="checkbox" id="calc-auto-open" checked class="w-4 h-4 accent-indigo-500">
+          </label>
+          <div>
+            <label class="text-[11px] text-slate-400 block mb-1">Apple Notes Shortcut Name (for Notes predictions)</label>
+            <input type="text" id="calc-notes-shortcut-name" placeholder="Enigma Note" class="w-full bg-black/50 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-slate-200 focus:outline-none focus:border-indigo-500/50 transition">
+          </div>
+          <button id="btn-save-calc-cfg" onclick="saveCalcClipConfig(this)" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl py-3.5 transition active:scale-[0.98]">
+            Save Calc Clip Settings
+          </button>
+        </div>
       </div>
     </div>
 
@@ -408,6 +471,7 @@
       const views = [
         { key: 'data', btn: 'nav-data-btn', el: 'view-data' },
         { key: 'portal', btn: 'nav-portal-btn', el: 'view-portal' },
+        { key: 'calc', btn: 'nav-calc-btn', el: 'view-calc' },
         { key: 'settings', btn: 'nav-settings-btn', el: 'view-settings' }
       ];
 
@@ -421,6 +485,7 @@
       });
 
       if (view === 'portal') loadPortalData();
+      if (view === 'calc') loadCalcClipData();
       if (view === 'settings') loadSettingsData();
     }
 
@@ -928,7 +993,139 @@
       setTimeout(() => btn.innerText = original, 2000);
     }
 
+    // --- CALC CLIP & LIVE PREDICTIONS LOGIC ---
+    let selectedCalcPredType = 'google_maps';
+    let calcBtLink = null;
+
+    function initCalcBtHost() {
+      if (calcBtLink || !window.AuraKit || typeof AuraKit.link !== 'function') return;
+      try {
+        calcBtLink = AuraKit.link({ role: 'host', urlParams: true, rememberRoom: false });
+        const updateBadge = () => {
+          const b = document.getElementById('calc-bt-badge');
+          if (!b) return;
+          if (calcBtLink && calcBtLink.connected) {
+            b.textContent = 'BT Direct: Connected';
+            b.className = 'text-[11px] font-semibold px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400';
+          } else {
+            b.textContent = 'BT Direct: Standby';
+            b.className = 'text-[11px] font-semibold px-3 py-1 rounded-full bg-white/5 border border-white/10 text-slate-400';
+          }
+        };
+        calcBtLink.on('connect', updateBadge);
+        calcBtLink.on('disconnect', updateBadge);
+        updateBadge();
+      } catch (_) {}
+    }
+
+    function selectCalcPredType(type) {
+      selectedCalcPredType = type;
+      document.querySelectorAll('.calc-ptype-btn').forEach(btn => {
+        const active = btn.getAttribute('data-ptype') === type;
+        btn.className = active
+          ? 'calc-ptype-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white'
+          : 'calc-ptype-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-white/5 text-slate-300';
+      });
+    }
+
+    function copyCalcClipUrl(btn) {
+      const url = window.location.origin + '/calc';
+      navigator.clipboard.writeText(url);
+      const orig = btn.innerText;
+      btn.innerText = 'Copied!';
+      setTimeout(() => { btn.innerText = orig; }, 1800);
+    }
+
+    async function loadCalcClipData() {
+      const urlEl = document.getElementById('calc-clip-url');
+      if (urlEl) urlEl.textContent = window.location.origin + '/calc';
+      initCalcBtHost();
+      try {
+        const res = await fetch('/api/calc/config?t=' + Date.now());
+        const data = await res.json();
+        if (data && data.ok) {
+          const scEl = document.getElementById('calc-shortcut-url');
+          const aoEl = document.getElementById('calc-auto-open');
+          const nsEl = document.getElementById('calc-notes-shortcut-name');
+          if (scEl) scEl.value = data.shortcutUrl || '';
+          if (aoEl) aoEl.checked = data.autoOpen !== false;
+          if (nsEl) nsEl.value = data.notesShortcutName || 'Enigma Note';
+        }
+      } catch (_) {}
+    }
+
+    async function saveCalcClipConfig(btn) {
+      const shortcutUrl = document.getElementById('calc-shortcut-url').value.trim();
+      const autoOpen = document.getElementById('calc-auto-open').checked;
+      const notesShortcutName = document.getElementById('calc-notes-shortcut-name').value.trim() || 'Enigma Note';
+      const orig = btn.innerText;
+      btn.innerText = 'Saving...';
+      btn.disabled = true;
+      try {
+        const res = await fetch('/api/calc/config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ shortcutUrl, autoOpen, notesShortcutName })
+        });
+        const data = await res.json();
+        if (calcBtLink && calcBtLink.connected) {
+          calcBtLink.send('calc_config', { shortcutUrl, autoOpen, notesShortcutName }).catch(() => {});
+        }
+        btn.innerText = data.ok ? 'Saved!' : 'Error';
+        setTimeout(() => { btn.innerText = orig; }, 1800);
+      } catch (_) {
+        btn.innerText = 'Error';
+        setTimeout(() => { btn.innerText = orig; }, 1800);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function sendCalcPrediction(btn) {
+      const val = document.getElementById('calc-pred-value').value.trim();
+      const statusEl = document.getElementById('calc-pred-status');
+      if (!val) {
+        if (statusEl) statusEl.textContent = 'Enter a location, note text, search term, or URL first.';
+        return;
+      }
+      const notesShortcutName = (document.getElementById('calc-notes-shortcut-name')?.value || '').trim() || 'Enigma Note';
+      const payload = {
+        id: 'pred_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        type: selectedCalcPredType,
+        value: val,
+        url: selectedCalcPredType === 'url' ? val : '',
+        notesShortcutName,
+        ts: Date.now()
+      };
+      const orig = btn.innerText;
+      btn.innerText = 'Sending...';
+      btn.disabled = true;
+      let sentViaBt = false;
+      if (calcBtLink && calcBtLink.connected) {
+        try { sentViaBt = await calcBtLink.send('prediction', payload); } catch (_) {}
+      }
+      try {
+        await fetch('/api/calc/prediction', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (statusEl) {
+          statusEl.textContent = 'Sent "' + val + '" (' + selectedCalcPredType + ')' + (sentViaBt ? ' via BT Direct + Backend' : ' via Backend');
+        }
+        btn.innerText = 'Sent!';
+        setTimeout(() => { btn.innerText = orig; }, 1600);
+      } catch (_) {
+        if (statusEl) statusEl.textContent = sentViaBt ? 'Sent via BT Direct (backend offline).' : 'Failed to send prediction.';
+        btn.innerText = sentViaBt ? 'Sent (BT)' : 'Error';
+        setTimeout(() => { btn.innerText = orig; }, 1800);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
     // Init
+    initCalcBtHost();
     loadAllData();
   </script>
 </body>

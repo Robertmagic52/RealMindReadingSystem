@@ -48,7 +48,10 @@ const Portal = mongoose.model('Portal', portalSchema);
 const settingsSchema = new mongoose.Schema({
   ntfyTopic: { type: String, default: '' },
   ntfyTitle: { type: String, default: '' },
-  ntfyFields: { type: [String], default: ['phone'] }
+  ntfyFields: { type: [String], default: ['phone'] },
+  calcShortcutUrl: { type: String, default: '' },
+  calcAutoOpen: { type: Boolean, default: true },
+  calcNotesShortcutName: { type: String, default: 'Enigma Note' }
 });
 const Settings = mongoose.model('Settings', settingsSchema);
 
@@ -809,7 +812,133 @@ app.post('/api/settings/test-ntfy', async (req, res) => {
 });
 
 // ==================================================
-// 5. HISTORY DASHBOARD ROUTE
+// 5. CALCULATOR APP CLIP & LIVE PREDICTION ROUTES
+// ==================================================
+const CALC_CFG_FILE = path.join(__dirname, 'calc_config.json');
+let latestCalcPrediction = null;
+
+function readLocalCalcConfig() {
+  try {
+    if (fs.existsSync(CALC_CFG_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(CALC_CFG_FILE, 'utf8'));
+      if (parsed && typeof parsed === 'object') return parsed;
+    }
+  } catch (_) {}
+  return { shortcutUrl: '', autoOpen: true, notesShortcutName: 'Enigma Note' };
+}
+
+async function getCalcConfig() {
+  const local = readLocalCalcConfig();
+  if (isDbConnected()) {
+    try {
+      const doc = await Settings.findOne().lean();
+      if (doc) {
+        return {
+          shortcutUrl: typeof doc.calcShortcutUrl === 'string' ? doc.calcShortcutUrl : local.shortcutUrl,
+          autoOpen: typeof doc.calcAutoOpen === 'boolean' ? doc.calcAutoOpen : local.autoOpen,
+          notesShortcutName: (typeof doc.calcNotesShortcutName === 'string' && doc.calcNotesShortcutName.trim())
+            ? doc.calcNotesShortcutName.trim()
+            : (local.notesShortcutName || 'Enigma Note')
+        };
+      }
+    } catch (_) {}
+  }
+  return local;
+}
+
+async function saveCalcConfig(nextCfg) {
+  const clean = {
+    shortcutUrl: String(nextCfg.shortcutUrl || '').trim(),
+    autoOpen: nextCfg.autoOpen !== false,
+    notesShortcutName: String(nextCfg.notesShortcutName || '').trim() || 'Enigma Note'
+  };
+  try { fs.writeFileSync(CALC_CFG_FILE, JSON.stringify(clean, null, 2)); } catch (_) {}
+  if (isDbConnected()) {
+    try {
+      await Settings.findOneAndUpdate(
+        {},
+        {
+          $set: {
+            calcShortcutUrl: clean.shortcutUrl,
+            calcAutoOpen: clean.autoOpen,
+            calcNotesShortcutName: clean.notesShortcutName
+          }
+        },
+        { upsert: true, new: true }
+      );
+    } catch (_) {}
+  }
+  return clean;
+}
+
+app.get('/api/calc/config', async (req, res) => {
+  try {
+    const cfg = await getCalcConfig();
+    res.json({ ok: true, ...cfg });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/calc/config', async (req, res) => {
+  try {
+    const cur = await getCalcConfig();
+    const b = req.body || {};
+    const saved = await saveCalcConfig({
+      shortcutUrl: b.shortcutUrl !== undefined ? b.shortcutUrl : cur.shortcutUrl,
+      autoOpen: typeof b.autoOpen === 'boolean' ? b.autoOpen : cur.autoOpen,
+      notesShortcutName: b.notesShortcutName !== undefined ? b.notesShortcutName : cur.notesShortcutName
+    });
+    res.json({ ok: true, ...saved });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.get('/api/calc/prediction', (req, res) => {
+  res.json({ ok: true, prediction: latestCalcPrediction });
+});
+
+app.post('/api/calc/prediction', (req, res) => {
+  const b = req.body || {};
+  const type = String(b.type || 'safari_search').trim();
+  const value = String(b.value || '').trim();
+  const url = String(b.url || '').trim();
+  const notesShortcutName = String(b.notesShortcutName || 'Enigma Note').trim() || 'Enigma Note';
+  if (!value && !url) {
+    return res.status(400).json({ ok: false, error: 'Missing prediction value or url' });
+  }
+  latestCalcPrediction = {
+    id: 'pred_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+    type,
+    value,
+    url,
+    notesShortcutName,
+    ts: Date.now()
+  };
+  res.json({ ok: true, prediction: latestCalcPrediction });
+});
+
+app.get('/calc', (req, res) => {
+  const calcPath = path.join(__dirname, 'calc.html');
+  if (fs.existsSync(calcPath)) {
+    res.sendFile(calcPath);
+  } else {
+    res.status(404).send('calc.html not found.');
+  }
+});
+
+app.get('/aurakit.js', (req, res) => {
+  const akPath = path.join(__dirname, 'aurakit.js');
+  if (fs.existsSync(akPath)) {
+    res.sendFile(akPath);
+  } else {
+    res.status(404).send('aurakit.js not found.');
+  }
+});
+
+// ==================================================
+// 6. HISTORY DASHBOARD ROUTE
 // ==================================================
 app.get('/history', (req, res) => {
   const historyHtmlPath = path.join(__dirname, 'history.html');
