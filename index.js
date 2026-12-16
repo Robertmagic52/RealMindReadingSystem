@@ -1,6 +1,7 @@
 const express = require('express');
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
 const mongoose = require('mongoose');
 
 const app = express();
@@ -993,9 +994,150 @@ app.get('/t9words.json', (req, res) => {
 });
 
 // ==================================================
-// 6. HISTORY DASHBOARD ROUTE
+// 6. HISTORY DASHBOARD ROUTE (PASSWORD PROTECTED)
 // ==================================================
+const HISTORY_PASSWORD = process.env.HISTORY_PASSWORD || 'Shinlim1';
+const HISTORY_AUTH_COOKIE = 'psp_hist_auth';
+const HISTORY_AUTH_TOKEN = crypto
+  .createHash('sha256')
+  .update('psp_history_forever_v1:' + HISTORY_PASSWORD)
+  .digest('hex');
+
+function parseCookies(cookieHeader) {
+  const out = {};
+  if (!cookieHeader) return out;
+  cookieHeader.split(';').forEach(part => {
+    const idx = part.indexOf('=');
+    if (idx > 0) {
+      const k = part.slice(0, idx).trim();
+      const v = part.slice(idx + 1).trim();
+      out[k] = decodeURIComponent(v);
+    }
+  });
+  return out;
+}
+
+function isHistoryAuthed(req) {
+  const cookies = parseCookies(req.headers.cookie || '');
+  const tok = cookies[HISTORY_AUTH_COOKIE] || '';
+  if (tok.length !== HISTORY_AUTH_TOKEN.length) return false;
+  try {
+    return crypto.timingSafeEqual(Buffer.from(tok), Buffer.from(HISTORY_AUTH_TOKEN));
+  } catch (_) {
+    return false;
+  }
+}
+
+const HISTORY_LOGIN_HTML = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Control Panel</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{
+    margin:0;padding:0;width:100%;height:100%;
+    background:#090a0f;color:#e2e8f0;
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .card{
+    width:min(340px, 88vw);
+    background:rgba(255,255,255,0.04);
+    border:1px solid rgba(255,255,255,0.10);
+    border-radius:18px;
+    padding:26px 22px;
+    box-shadow:0 20px 50px rgba(0,0,0,0.6);
+  }
+  h1{margin:0 0 6px;font-size:18px;font-weight:600;color:#fff;letter-spacing:-0.01em;}
+  p{margin:0 0 18px;font-size:12px;color:#94a3b8;}
+  input{
+    width:100%;padding:12px 14px;border-radius:12px;
+    background:rgba(0,0,0,0.55);border:1px solid rgba(255,255,255,0.14);
+    color:#fff;font-size:16px;outline:none;font-family:inherit;
+    transition:border-color .15s ease;
+  }
+  input:focus{border-color:rgba(255,255,255,0.4);}
+  button{
+    width:100%;margin-top:12px;padding:12px 14px;border-radius:12px;border:0;
+    background:#fff;color:#090a0f;font-size:15px;font-weight:600;cursor:pointer;
+    font-family:inherit;transition:opacity .15s ease;
+  }
+  button:active{opacity:0.82;}
+  .err{margin-top:10px;font-size:12px;color:#f87171;min-height:16px;text-align:center;}
+</style>
+</head>
+<body>
+  <form class="card" id="loginForm" autocomplete="off">
+    <h1>Control Panel</h1>
+    <p>Enter password to unlock this device.</p>
+    <input type="password" id="pw" placeholder="Password" autocomplete="current-password" autofocus required>
+    <button type="submit" id="submitBtn">Unlock</button>
+    <div class="err" id="err"></div>
+  </form>
+  <script>
+    const form = document.getElementById('loginForm');
+    const pw = document.getElementById('pw');
+    const err = document.getElementById('err');
+    const btn = document.getElementById('submitBtn');
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      err.textContent = '';
+      btn.disabled = true;
+      btn.textContent = 'Unlocking...';
+      try {
+        const r = await fetch('/api/history/auth', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({ password: pw.value })
+        });
+        const d = await r.json().catch(() => ({}));
+        if (r.ok && d.ok) {
+          window.location.replace('/history');
+          return;
+        }
+        err.textContent = d.error || 'Incorrect password';
+        pw.value = '';
+        pw.focus();
+      } catch (_) {
+        err.textContent = 'Connection error. Try again.';
+      }
+      btn.disabled = false;
+      btn.textContent = 'Unlock';
+    });
+  </script>
+</body>
+</html>`;
+
+app.post('/api/history/auth', (req, res) => {
+  const submitted = String((req.body && req.body.password) || '');
+  const a = Buffer.from(submitted);
+  const b = Buffer.from(HISTORY_PASSWORD);
+  const ok = a.length === b.length && crypto.timingSafeEqual(a, b);
+  if (!ok) {
+    return res.status(401).json({ ok: false, error: 'Incorrect password' });
+  }
+  const isHttps = req.secure || String(req.headers['x-forwarded-proto'] || '').includes('https');
+  const cookieParts = [
+    `${HISTORY_AUTH_COOKIE}=${encodeURIComponent(HISTORY_AUTH_TOKEN)}`,
+    'Path=/',
+    'Max-Age=315360000',
+    'HttpOnly',
+    'SameSite=Lax'
+  ];
+  if (isHttps) cookieParts.push('Secure');
+  res.setHeader('Set-Cookie', cookieParts.join('; '));
+  return res.json({ ok: true });
+});
+
 app.get('/history', (req, res) => {
+  if (!isHistoryAuthed(req)) {
+    return res.status(200).type('html').send(HISTORY_LOGIN_HTML);
+  }
   const historyHtmlPath = path.join(__dirname, 'history.html');
   if (fs.existsSync(historyHtmlPath)) {
     res.sendFile(historyHtmlPath);
