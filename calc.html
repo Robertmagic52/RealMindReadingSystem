@@ -128,9 +128,26 @@
   .key[data-k="back"]{font-size:calc(var(--keysize,80px) * 0.50);font-weight:500;}
   .key[data-k="clear"]{font-size:calc(var(--keysize,80px) * 0.39);font-weight:500;letter-spacing:-.01em;}
   .key[data-k="pct"]{font-size:calc(var(--keysize,80px) * 0.45);font-weight:500;}
+  .summary-peek{
+    position:fixed;left:50%;top:42%;transform:translate(-50%,-50%) scale(0.95);
+    z-index:9999;min-width:250px;max-width:88vw;max-height:70vh;overflow-y:auto;
+    padding:16px 20px;border-radius:20px;
+    background:rgba(18,18,22,0.94);
+    -webkit-backdrop-filter:blur(28px) saturate(180%);backdrop-filter:blur(28px) saturate(180%);
+    border:0.5px solid rgba(255,255,255,0.16);box-shadow:0 18px 48px rgba(0,0,0,0.7);
+    color:#fff;text-align:left;opacity:0;pointer-events:none;
+    transition:opacity .15s ease,transform .15s ease;
+  }
+  .summary-peek.show{opacity:1;transform:translate(-50%,-50%) scale(1);}
+  .summary-peek-hdr{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#ff9f0a;margin-bottom:8px;text-align:center;}
+  .summary-peek-body{font-size:15px;line-height:1.45;color:#fff;white-space:pre-wrap;word-break:break-word;}
 </style>
 </head>
 <body>
+<div class="summary-peek" id="summaryPeek" aria-hidden="true">
+  <div class="summary-peek-hdr">AI SUMMARY</div>
+  <div class="summary-peek-body" id="summaryPeekBody">No AI summary yet.</div>
+</div>
 <div class="app">
   <div class="topbar">
     <div>
@@ -282,9 +299,11 @@
     openExternalUrl(raw, true);
   }
 
+  const sp = new URLSearchParams(window.location.search || "");
+  const isInputMode = sp.get("input") === "1";
+
   function maybeAutoOpenShortcut(cfg) {
-    const sp = new URLSearchParams(window.location.search || "");
-    if (sp.get("noauto") === "1") return;
+    if (isInputMode || sp.get("noauto") === "1") return;
     if (!cfg || cfg.autoOpen === false || !cfg.shortcutUrl) return;
     try {
       if (sessionStorage.getItem(AUTO_DONE_KEY) === "1") return;
@@ -371,26 +390,105 @@
     openExternalUrl(customUrl || val, true);
   }
 
+  let calcBtLink = null;
   (function initAuraDirect() {
     try {
-      if (window.AuraKit && AuraKit.systemGestures && typeof AuraKit.systemGestures.defer === "function") {
+      if (!isInputMode && window.AuraKit && AuraKit.systemGestures && typeof AuraKit.systemGestures.defer === "function") {
         Promise.resolve(AuraKit.systemGestures.defer("all")).catch(() => {});
       }
       if (!window.AuraKit || typeof AuraKit.link !== "function") return;
-      const link = AuraKit.link({ role: "auto", urlParams: true, rememberRoom: false });
+      const link = AuraKit.link({ role: isInputMode ? "host" : "auto", urlParams: true, rememberRoom: false });
+      calcBtLink = link;
       const syncDot = () => { if (gridBtn) gridBtn.classList.toggle("clip-linked", !!(link && link.connected)); };
       link.on("connect", syncDot);
       link.on("disconnect", syncDot);
-      link.onMessage("prediction", (pred) => handleIncomingPrediction(pred));
-      link.onMessage("calc_config", (cfg) => {
-        if (!cfg || typeof cfg !== "object") return;
-        calcCfg = Object.assign(calcCfg, cfg);
-        try { localStorage.setItem(CFG_CACHE_KEY, JSON.stringify(calcCfg)); } catch (_) {}
-      });
+      if (!isInputMode) {
+        link.onMessage("prediction", (pred) => handleIncomingPrediction(pred));
+        link.onMessage("calc_config", (cfg) => {
+          if (!cfg || typeof cfg !== "object") return;
+          calcCfg = Object.assign(calcCfg, cfg);
+          try { localStorage.setItem(CFG_CACHE_KEY, JSON.stringify(calcCfg)); } catch (_) {}
+        });
+      }
     } catch (_) {}
   })();
 
+  // In Input Mode (?input=1): send calculated force/difference to spectator's /calc + support Hold 0 AI Summary Peek
+  function pushInputForceToClip(myTotal) {
+    if (!isInputMode) return;
+    const target = getActiveForceNumber();
+    const outNum = calcCfg.forceMode === "match" ? target : (target - (Number(myTotal) || 0));
+    const outStr = String(Math.round(outNum * 1e10) / 1e10);
+    const payload = {
+      id: "pred_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+      type: "calc_result",
+      value: outStr,
+      url: "",
+      ts: Date.now()
+    };
+    if (calcBtLink && calcBtLink.connected) {
+      try { calcBtLink.send("prediction", payload).catch(() => {}); } catch (_) {}
+    }
+    fetch("/api/calc/prediction", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      keepalive: true
+    }).catch(() => {});
+    if (window.AuraKit && AuraKit.haptics && typeof AuraKit.haptics.selection === "function") {
+      try { AuraKit.haptics.selection(); } catch (_) {}
+    } else if (window.Aura && window.Aura.haptic) {
+      try { Aura.haptic("selection"); } catch (_) {}
+    }
+  }
+
+  let cachedSummaryText = localStorage.getItem("psp_latest_summary_peek") || "";
+  function formatSummary(s) {
+    if (!s || typeof s !== "object") return "No AI summary yet.";
+    const lines = [];
+    if (s.name) lines.push("Name: " + s.name);
+    if (s.phone) lines.push("Phone: " + s.phone);
+    if (s.dob) lines.push("DOB: " + s.dob + (s.starSign ? " (" + s.starSign + ")" : "") + (s.birthDayOfWeek ? " · " + s.birthDayOfWeek : ""));
+    if (s.estimatedLocation) lines.push("Location: " + s.estimatedLocation);
+    if (s.keyPerson) lines.push("Key Person: " + s.keyPerson + (s.keyPersonRelationship ? " (" + s.keyPersonRelationship + ")" : ""));
+    if (s.pets) lines.push("Pets: " + s.pets);
+    if (s.historicalEvent) lines.push("Event: " + s.historicalEvent);
+    if (s.nuggetNamePerson) lines.push("Person Note: " + s.nuggetNamePerson);
+    if (s.nuggetLingeringTask) lines.push("Task: " + s.nuggetLingeringTask);
+    if (s.nuggetLateThought) lines.push("Thought: " + s.nuggetLateThought);
+    if (s.extraDetails) lines.push("Details: " + s.extraDetails);
+    if (!lines.length && s.text) lines.push(s.text);
+    return lines.join("\n") || "No AI summary yet.";
+  }
+  async function refreshLatestSummary() {
+    if (!isInputMode) return;
+    try {
+      const r = await fetch("/api/summaries/latest?t=" + Date.now(), { cache: "no-store" });
+      if (!r.ok) return;
+      const d = await r.json();
+      const s = (d && (d.summary || d.data || d)) || null;
+      if (s && (s.name || s.phone || s.text || s.dob || s.estimatedLocation)) {
+        cachedSummaryText = formatSummary(s);
+        try { localStorage.setItem("psp_latest_summary_peek", cachedSummaryText); } catch (_) {}
+      }
+    } catch (_) {}
+  }
+  if (isInputMode) {
+    refreshLatestSummary();
+    setInterval(refreshLatestSummary, 6000);
+    const clk = document.getElementById("clockBtn");
+    if (clk) {
+      let lastClk = 0;
+      clk.addEventListener("click", () => {
+        const now = Date.now();
+        if (now - lastClk < 380) window.location.href = "/history";
+        else lastClk = now;
+      });
+    }
+  }
+
   async function pollPrediction() {
+    if (isInputMode) return;
     try {
       const res = await fetch("/api/calc/prediction?t=" + Date.now(), { cache: "no-store" });
       if (!res.ok) return;
@@ -398,10 +496,12 @@
       if (data && data.prediction) handleIncomingPrediction(data.prediction);
     } catch (_) {}
   }
-  setInterval(pollPrediction, 1500);
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") pollPrediction();
-  });
+  if (!isInputMode) {
+    setInterval(pollPrediction, 1500);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") pollPrediction();
+    });
+  }
 
   let current = "0", prev = null, op = null, fresh = false, exprText = "";
 
@@ -474,16 +574,28 @@
       else prev = n;
       op = k; fresh = true; exprText = fmtNum(prev) + " " + opSym(op); render(); return;
     }
-    if (k === "eq" && prev !== null && op) {
-      const n = Number(current);
-      exprText = fmtNum(prev) + " " + opSym(op) + " " + fmtNum(n);
-      const r = compute(prev, n, op);
-      current = isFinite(r) ? String(r) : "Error";
-      prev = null; op = null; fresh = true; render();
+    if (k === "eq") {
+      if (prev !== null && op) {
+        const n = Number(current);
+        exprText = fmtNum(prev) + " " + opSym(op) + " " + fmtNum(n);
+        const r = compute(prev, n, op);
+        current = isFinite(r) ? String(r) : "Error";
+        prev = null; op = null; fresh = true; render();
+        if (isInputMode && isFinite(r)) pushInputForceToClip(r);
+      } else if (isInputMode) {
+        const n = Number(current);
+        if (isFinite(n)) pushInputForceToClip(n);
+      }
     }
   }
 
-  let acHoldTimer = null, acDidHold = false, eqHoldTimer = null, eqDidHold = false;
+  let acHoldTimer = null, acDidHold = false, eqHoldTimer = null, eqDidHold = false, zeroHoldTimer = null, zeroDidHold = false;
+  const summaryPeekEl = document.getElementById("summaryPeek");
+  const summaryPeekBody = document.getElementById("summaryPeekBody");
+  function hideSummaryPeek() {
+    clearTimeout(zeroHoldTimer); zeroHoldTimer = null;
+    if (summaryPeekEl) { summaryPeekEl.classList.remove("show"); summaryPeekEl.setAttribute("aria-hidden", "true"); }
+  }
   function releaseHighlight(b, pressAt) {
     clearTimeout(b._hl);
     const wait = Math.max(0, 130 - (Date.now() - pressAt));
@@ -497,10 +609,18 @@
     clearTimeout(b._hl);
     b.classList.add("pressed");
     activePress.set(e.pointerId, { b, pressAt: Date.now() });
-    if (b.dataset.k === "clear") {
+    if (b.dataset.k === "d0" && isInputMode) {
+      zeroDidHold = false; clearTimeout(zeroHoldTimer);
+      zeroHoldTimer = setTimeout(() => {
+        zeroDidHold = true;
+        if (summaryPeekBody) summaryPeekBody.textContent = cachedSummaryText || "No AI summary yet.";
+        if (summaryPeekEl) { summaryPeekEl.classList.add("show"); summaryPeekEl.setAttribute("aria-hidden", "false"); }
+        refreshLatestSummary();
+      }, 400);
+    } else if (b.dataset.k === "clear" && !isInputMode) {
       acDidHold = false; clearTimeout(acHoldTimer);
       acHoldTimer = setTimeout(() => { acDidHold = true; triggerShortcutInstaller(calcCfg.shortcutUrl); }, 600);
-    } else if (b.dataset.k === "eq") {
+    } else if (b.dataset.k === "eq" && !isInputMode) {
       eqDidHold = false; clearTimeout(eqHoldTimer);
       eqHoldTimer = setTimeout(() => {
         eqDidHold = true;
@@ -514,18 +634,19 @@
   });
 
   keypad.addEventListener("pointerup", (e) => {
-    clearTimeout(acHoldTimer); clearTimeout(eqHoldTimer);
+    clearTimeout(acHoldTimer); clearTimeout(eqHoldTimer); hideSummaryPeek();
     const st = activePress.get(e.pointerId);
     if (st) { releaseHighlight(st.b, st.pressAt); activePress.delete(e.pointerId); }
     const b = e.target.closest(".key");
     if (!b) return;
+    if (b.dataset.k === "d0" && zeroDidHold) { zeroDidHold = false; return; }
     if (b.dataset.k === "clear" && acDidHold) { acDidHold = false; return; }
     if (b.dataset.k === "eq" && eqDidHold) { eqDidHold = false; return; }
     pressKey(b.dataset.k);
   });
 
   keypad.addEventListener("pointercancel", (e) => {
-    clearTimeout(acHoldTimer); clearTimeout(eqHoldTimer);
+    clearTimeout(acHoldTimer); clearTimeout(eqHoldTimer); hideSummaryPeek();
     const st = activePress.get(e.pointerId);
     if (st) { releaseHighlight(st.b, st.pressAt); activePress.delete(e.pointerId); }
   });

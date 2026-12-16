@@ -974,6 +974,15 @@ app.get('/aurakit.js', (req, res) => {
   }
 });
 
+app.get('/t9words.json', (req, res) => {
+  const t9Path = path.join(__dirname, 't9words.json');
+  if (fs.existsSync(t9Path)) {
+    res.sendFile(t9Path);
+  } else {
+    res.status(404).json([]);
+  }
+});
+
 // ==================================================
 // 6. HISTORY DASHBOARD ROUTE
 // ==================================================
