@@ -232,10 +232,6 @@
   try { lastHandledPredId = sessionStorage.getItem(LAST_PRED_KEY) || ""; } catch (_) {}
   const pageLoadedAt = Date.now();
 
-  function isAuraEnv() {
-    return !!(window.Aura || (navigator.userAgent && /Aura/i.test(navigator.userAgent)));
-  }
-
   function normalizeHttps(raw) {
     const s = String(raw || "").trim();
     if (!s) return "";
@@ -243,12 +239,29 @@
     return "https://" + s;
   }
 
+  function toSafariUrl(u) {
+    if (/^x-safari-/i.test(u)) return u;
+    if (/^https?:\/\//i.test(u)) return "x-safari-" + u;
+    return u;
+  }
+
   function openExternalUrl(rawUrl, preferSafari) {
     const target = normalizeHttps(rawUrl);
     if (!target) return;
     const isHttp = /^https?:\/\//i.test(target);
-    if (preferSafari && isHttp && isAuraEnv()) {
-      window.location.href = "x-safari-" + target;
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent || "") || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    if (preferSafari && isHttp && isIOS) {
+      const safariUrl = toSafariUrl(target);
+      try { window.location.href = safariUrl; } catch (_) {}
+      try {
+        const a = document.createElement("a");
+        a.href = safariUrl;
+        a.target = "_blank";
+        a.rel = "noreferrer noopener";
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => { try { document.body.removeChild(a); } catch (_) {} }, 150);
+      } catch (_) {}
       return;
     }
     window.location.href = target;
