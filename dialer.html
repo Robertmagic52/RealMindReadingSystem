@@ -5,128 +5,265 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <title>Phone</title>
 <script src="/aurakit.js"></script>
 <style>
   :root{
-    color-scheme:dark;
+    color-scheme:dark light;
     --bg:#000000;
-    --key:#333336;
-    --key-active:#5a5a5e;
-    --green:#30d158;
     --fg:#ffffff;
-    --sub:rgba(255,255,255,0.62);
-    --tab-bg:rgba(22,22,24,0.92);
+    --key:rgba(255,255,255,0.20);
+    --key-active:rgba(255,255,255,0.48);
+    --green:#30d158;
+    --green-active:#249e42;
     --blue:#0a84ff;
+    --del-fill:rgba(255,255,255,0.34);
+    --del-active:rgba(255,255,255,0.60);
+    --del-x:#000000;
+    --glass-bg:rgba(36,36,40,0.72);
+    --glass-active:rgba(255,255,255,0.14);
+    --glass-border:rgba(255,255,255,0.16);
+    --glass-hi:rgba(255,255,255,0.26);
+    --glass-shadow:0 8px 28px rgba(0,0,0,0.55);
+    --tab-fg:rgba(255,255,255,0.88);
+    --dot-color:rgba(255,255,255,0.70);
+    --key-size:clamp(74px, 20.6vw, 82px);
+    --col-gap:clamp(20px, 6.4vw, 28px);
+    --row-gap:clamp(14px, 3.7vw, 17px);
   }
-  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;}
+  @media (prefers-color-scheme: light){
+    :root{
+      --bg:#ffffff;
+      --fg:#000000;
+      --key:rgba(120,120,128,0.16);
+      --key-active:rgba(120,120,128,0.38);
+      --green:#34c759;
+      --green-active:#28a745;
+      --blue:#007aff;
+      --del-fill:rgba(60,60,67,0.30);
+      --del-active:rgba(60,60,67,0.55);
+      --del-x:#ffffff;
+      --glass-bg:rgba(246,246,248,0.78);
+      --glass-active:rgba(0,0,0,0.07);
+      --glass-border:rgba(0,0,0,0.08);
+      --glass-hi:rgba(255,255,255,0.92);
+      --glass-shadow:0 8px 26px rgba(0,0,0,0.10);
+      --tab-fg:rgba(0,0,0,0.86);
+      --dot-color:rgba(0,0,0,0.42);
+    }
+  }
+  *{
+    box-sizing:border-box;
+    -webkit-tap-highlight-color:transparent;
+    user-select:none;
+    -webkit-user-select:none;
+    -webkit-touch-callout:none;
+  }
   html,body{
     margin:0;padding:0;width:100%;height:100%;
     background:var(--bg);color:var(--fg);
     font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text",system-ui,sans-serif;
     overflow:hidden;touch-action:manipulation;
+    -webkit-font-smoothing:antialiased;
   }
   .app{
-    position:fixed;inset:0;display:flex;flex-direction:column;justify-content:space-between;
+    position:fixed;inset:0;
+    display:flex;flex-direction:column;justify-content:space-between;
     max-width:440px;margin:0 auto;
-    padding-top:max(50px, env(safe-area-inset-top, 50px));
-    padding-bottom:max(12px, env(safe-area-inset-bottom, 12px));
+    padding-top:max(54px, env(safe-area-inset-top, 54px));
+    padding-bottom:max(20px, calc(env(safe-area-inset-bottom, 0px) + 8px));
   }
+
+  /* Top bar (iOS 26 floating + Add Contact glass button) */
+  .top-bar{
+    position:absolute;
+    top:max(52px, calc(env(safe-area-inset-top, 44px) + 6px));
+    left:16px;right:16px;
+    display:flex;align-items:center;justify-content:flex-start;
+    pointer-events:none;z-index:5;
+  }
+  .add-circle{
+    width:40px;height:40px;border-radius:50%;border:0.5px solid var(--glass-border);
+    background:var(--glass-bg);color:var(--fg);
+    -webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);
+    box-shadow:inset 0 0.5px 0 var(--glass-hi), 0 4px 14px rgba(0,0,0,0.18);
+    display:flex;align-items:center;justify-content:center;
+    opacity:0;transform:scale(0.88);
+    transition:opacity .18s ease, transform .18s ease;
+    pointer-events:none;padding:0;
+  }
+  .add-circle.show{opacity:1;transform:scale(1);pointer-events:auto;}
+  .add-circle svg{width:19px;height:19px;}
+
+  /* Dialed number display */
   .num-wrap{
     flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
-    padding:0 24px;min-height:84px;
+    padding:18px 24px 6px;min-height:90px;
   }
   .num-display{
-    font-size:34px;font-weight:400;letter-spacing:0.4px;
-    color:var(--fg);text-align:center;line-height:1.15;
-    min-height:42px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+    font-size:38px;font-weight:400;letter-spacing:0.2px;
+    color:var(--fg);text-align:center;line-height:1.12;
+    min-height:44px;max-width:100%;
+    overflow:hidden;white-space:nowrap;
+    font-variant-numeric:proportional-nums;
   }
-  .add-num{
-    margin-top:6px;font-size:15px;font-weight:400;color:var(--blue);
-    opacity:0;pointer-events:none;transition:opacity .15s ease;
-  }
-  .add-num.show{opacity:1;}
+
+  /* Keypad grid */
   .pad-wrap{
     display:flex;flex-direction:column;align-items:center;
-    padding:0 26px 14px;
+    padding:0 24px 18px;
   }
   .pad{
-    display:grid;grid-template-columns:repeat(3, 78px);
-    gap:15px 24px;justify-content:center;align-items:center;
+    display:grid;
+    grid-template-columns:repeat(3, var(--key-size));
+    column-gap:var(--col-gap);
+    row-gap:var(--row-gap);
+    justify-content:center;align-items:center;
   }
   .dkey{
-    position:relative;width:78px;height:78px;border-radius:50%;border:0;
+    position:relative;
+    width:var(--key-size);height:var(--key-size);
+    border-radius:50%;border:0;
     background:var(--key);color:var(--fg);
     display:flex;flex-direction:column;align-items:center;justify-content:center;
     cursor:pointer;padding:0;font-family:inherit;
-    transition:background-color .16s ease, transform .12s ease;
+    /* Real iOS: slow smooth fade-out on release */
+    transition:background-color 0.38s cubic-bezier(0.22, 1, 0.36, 1);
   }
-  .dkey.pressed{background:var(--key-active);transform:scale(0.96);}
-  .dkey .dig{font-size:34px;font-weight:400;line-height:1;margin-top:-2px;}
+  /* Real iOS: instant highlight on press, NO scale shrink */
+  .dkey.pressed{
+    background:var(--key-active);
+    transition:none;
+  }
+  .dkey .dig{
+    font-size:36px;font-weight:400;line-height:1;
+    margin-top:-1px;letter-spacing:0;
+  }
   .dkey .sub{
-    font-size:9.5px;font-weight:700;letter-spacing:1.6px;
-    color:rgba(255,255,255,0.88);margin-top:2px;line-height:1;min-height:10px;
+    font-size:10px;font-weight:700;
+    letter-spacing:1.9px;text-indent:1.9px;
+    color:var(--fg);
+    margin-top:2px;line-height:1;min-height:11px;
   }
-  .dkey[data-d="*"] .dig{font-size:44px;margin-top:10px;}
-  .dkey[data-d="#"] .dig{font-size:32px;margin-top:0;}
-  .dkey[data-d="0"] .sub{font-size:13px;letter-spacing:0;font-weight:500;margin-top:0;}
-  /* Discreet phone-number peek micro-dot (matching NotesLockScreen style) */
+  .dkey[data-d="0"] .dig{margin-top:0;}
+  .dkey[data-d="0"] .sub{
+    font-size:15px;font-weight:500;
+    letter-spacing:0;text-indent:0;
+    margin-top:-1px;line-height:1;
+  }
+  .dkey[data-d="*"] .sym,
+  .dkey[data-d="#"] .sym{
+    display:flex;align-items:center;justify-content:center;
+    color:var(--fg);
+  }
+  .dkey[data-d="*"] .sym svg{width:25px;height:25px;}
+  .dkey[data-d="#"] .sym svg{width:25px;height:25px;}
+
+  /* Discreet sequential phone-number peek micro-dot */
   .dkey .peek-dot{
-    position:absolute;bottom:7px;left:50%;transform:translateX(-50%);
-    width:4.5px;height:4.5px;border-radius:50%;
-    background:rgba(255,255,255,0.72);
+    position:absolute;bottom:6px;left:50%;transform:translateX(-50%);
+    width:4px;height:4px;border-radius:50%;
+    background:var(--dot-color);
     opacity:0;pointer-events:none;transition:opacity .14s ease;
   }
   .dkey.has-dot .peek-dot{opacity:1;}
+
+  /* Call + Backspace row */
   .call-row{
-    display:grid;grid-template-columns:78px 78px 78px;
-    gap:0 24px;align-items:center;justify-items:center;
-    margin-top:16px;
+    display:grid;
+    grid-template-columns:var(--key-size) var(--key-size) var(--key-size);
+    column-gap:var(--col-gap);
+    align-items:center;justify-items:center;
+    margin-top:var(--row-gap);
   }
   .call-btn{
-    width:78px;height:78px;border-radius:50%;border:0;
-    background:var(--green);color:#fff;
+    width:var(--key-size);height:var(--key-size);
+    border-radius:50%;border:0;
+    background:var(--green);color:#ffffff;
     display:flex;align-items:center;justify-content:center;
-    cursor:pointer;transition:filter .14s ease, transform .12s ease;
+    cursor:pointer;padding:0;
+    transition:background-color 0.28s ease;
   }
-  .call-btn:active{filter:brightness(0.85);transform:scale(0.95);}
-  .call-btn svg{width:34px;height:34px;fill:#fff;}
+  .call-btn:active{background:var(--green-active);transition:none;}
+  .call-btn svg{width:35px;height:35px;fill:#ffffff;}
+
   .del-btn{
     width:48px;height:48px;border:0;background:transparent;
-    color:rgba(255,255,255,0.65);display:flex;align-items:center;justify-content:center;
-    cursor:pointer;opacity:0;pointer-events:none;transition:opacity .15s ease;
+    display:flex;align-items:center;justify-content:center;
+    cursor:pointer;padding:0;
+    opacity:0;pointer-events:none;
+    transition:opacity .16s ease;
   }
   .del-btn.show{opacity:1;pointer-events:auto;}
-  .del-btn svg{width:28px;height:28px;}
-  .tabbar{
-    display:grid;grid-template-columns:repeat(5,1fr);
-    padding:8px 6px 2px;border-top:0.5px solid rgba(255,255,255,0.12);
-    background:var(--tab-bg);
+  .del-btn svg{width:29px;height:22px;}
+  .del-btn .del-body{fill:var(--del-fill);transition:fill .22s ease;}
+  .del-btn:active .del-body{fill:var(--del-active);transition:none;}
+  .del-btn .del-x{stroke:var(--del-x);}
+
+  /* iOS 26 Liquid Glass Floating Pill Tab Bar (Calls, Contacts, Keypad + detached Search) */
+  .tabbar-wrap{
+    display:flex;align-items:center;justify-content:center;
+    gap:10px;
+    padding:4px 16px 0;
+  }
+  .tab-pill{
+    flex:1;
+    display:grid;grid-template-columns:repeat(3, 1fr);
+    align-items:center;
+    height:60px;padding:4px;
+    border-radius:9999px;
+    background:var(--glass-bg);
+    -webkit-backdrop-filter:blur(28px) saturate(190%);
+    backdrop-filter:blur(28px) saturate(190%);
+    border:0.5px solid var(--glass-border);
+    box-shadow:inset 0 0.5px 0 var(--glass-hi), inset 0 -0.5px 0 rgba(255,255,255,0.06), var(--glass-shadow);
   }
   .tab{
-    display:flex;flex-direction:column;align-items:center;gap:3px;
-    font-size:10px;color:rgba(255,255,255,0.45);
+    height:52px;border-radius:9999px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:2px;
+    font-size:10px;font-weight:500;letter-spacing:-0.05px;
+    color:var(--tab-fg);
   }
-  .tab.active{color:var(--blue);}
+  .tab.active{
+    background:var(--glass-active);
+    color:var(--blue);
+    box-shadow:inset 0 0.5px 0 rgba(255,255,255,0.14);
+  }
   .tab svg{width:22px;height:22px;}
+
+  .search-circle{
+    width:60px;height:60px;flex-shrink:0;
+    border-radius:50%;
+    background:var(--glass-bg);
+    -webkit-backdrop-filter:blur(28px) saturate(190%);
+    backdrop-filter:blur(28px) saturate(190%);
+    border:0.5px solid var(--glass-border);
+    box-shadow:inset 0 0.5px 0 var(--glass-hi), inset 0 -0.5px 0 rgba(255,255,255,0.06), var(--glass-shadow);
+    display:flex;align-items:center;justify-content:center;
+    color:var(--tab-fg);
+  }
+  .search-circle svg{width:22px;height:22px;}
+
   /* Locked scrollable AI Summary Peek */
-  .summary-backdrop{position:fixed;inset:0;z-index:9998;background:rgba(0,0,0,0.4);display:none;}
+  .summary-backdrop{position:fixed;inset:0;z-index:9998;background:rgba(0,0,0,0.45);display:none;}
   .summary-backdrop.show{display:block;}
   .summary-peek{
     position:fixed;left:50%;top:46%;transform:translate(-50%,-50%) scale(0.95);
     z-index:9999;min-width:260px;max-width:90vw;max-height:76vh;overflow-y:auto;-webkit-overflow-scrolling:touch;
-    padding:16px 20px;border-radius:20px;
-    background:rgba(18,18,22,0.95);
+    padding:16px 20px;border-radius:22px;
+    background:rgba(20,20,24,0.95);
     -webkit-backdrop-filter:blur(28px) saturate(180%);backdrop-filter:blur(28px) saturate(180%);
-    border:0.5px solid rgba(255,255,255,0.16);box-shadow:0 18px 48px rgba(0,0,0,0.7);
+    border:0.5px solid rgba(255,255,255,0.18);box-shadow:0 18px 48px rgba(0,0,0,0.7);
     color:#fff;text-align:left;opacity:0;pointer-events:none;
     transition:opacity .15s ease,transform .15s ease;
   }
   .summary-peek.show{opacity:1;transform:translate(-50%,-50%) scale(1);pointer-events:auto;}
   .summary-peek-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;}
   .summary-peek-hdr{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#30d158;}
-  .summary-peek-close{background:rgba(255,255,255,0.12);border:0;color:#fff;width:26px;height:26px;border-radius:50%;font-size:14px;display:flex;align-items:center;justify-content:center;cursor:pointer;}
+  .summary-peek-close{background:rgba(255,255,255,0.14);border:0;color:#fff;width:26px;height:26px;border-radius:50%;font-size:14px;display:flex;align-items:center;justify-content:center;cursor:pointer;}
   .summary-peek-body{font-size:15px;line-height:1.45;color:#fff;white-space:pre-wrap;word-break:break-word;}
 </style>
 </head>
@@ -141,47 +278,103 @@
 </div>
 
 <div class="app">
+  <div class="top-bar">
+    <button type="button" class="add-circle" id="addContactBtn" aria-label="Add Number">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
+        <line x1="12" y1="5" x2="12" y2="19"/>
+        <line x1="5" y1="12" x2="19" y2="12"/>
+      </svg>
+    </button>
+  </div>
+
   <div class="num-wrap">
     <div class="num-display" id="numDisplay"></div>
-    <div class="add-num" id="addNumLabel">Add Number</div>
   </div>
 
   <div class="pad-wrap">
     <div class="pad" id="dialPad">
-      <button class="dkey" data-d="1"><span class="dig">1</span><span class="sub"></span><span class="peek-dot"></span></button>
-      <button class="dkey" data-d="2"><span class="dig">2</span><span class="sub">ABC</span><span class="peek-dot"></span></button>
-      <button class="dkey" data-d="3"><span class="dig">3</span><span class="sub">DEF</span><span class="peek-dot"></span></button>
+      <button type="button" class="dkey" data-d="1"><span class="dig">1</span><span class="sub"></span><span class="peek-dot"></span></button>
+      <button type="button" class="dkey" data-d="2"><span class="dig">2</span><span class="sub">ABC</span><span class="peek-dot"></span></button>
+      <button type="button" class="dkey" data-d="3"><span class="dig">3</span><span class="sub">DEF</span><span class="peek-dot"></span></button>
 
-      <button class="dkey" data-d="4"><span class="dig">4</span><span class="sub">GHI</span><span class="peek-dot"></span></button>
-      <button class="dkey" data-d="5"><span class="dig">5</span><span class="sub">JKL</span><span class="peek-dot"></span></button>
-      <button class="dkey" data-d="6"><span class="dig">6</span><span class="sub">MNO</span><span class="peek-dot"></span></button>
+      <button type="button" class="dkey" data-d="4"><span class="dig">4</span><span class="sub">GHI</span><span class="peek-dot"></span></button>
+      <button type="button" class="dkey" data-d="5"><span class="dig">5</span><span class="sub">JKL</span><span class="peek-dot"></span></button>
+      <button type="button" class="dkey" data-d="6"><span class="dig">6</span><span class="sub">MNO</span><span class="peek-dot"></span></button>
 
-      <button class="dkey" data-d="7"><span class="dig">7</span><span class="sub">PQRS</span><span class="peek-dot"></span></button>
-      <button class="dkey" data-d="8"><span class="dig">8</span><span class="sub">TUV</span><span class="peek-dot"></span></button>
-      <button class="dkey" data-d="9"><span class="dig">9</span><span class="sub">WXYZ</span><span class="peek-dot"></span></button>
+      <button type="button" class="dkey" data-d="7"><span class="dig">7</span><span class="sub">PQRS</span><span class="peek-dot"></span></button>
+      <button type="button" class="dkey" data-d="8"><span class="dig">8</span><span class="sub">TUV</span><span class="peek-dot"></span></button>
+      <button type="button" class="dkey" data-d="9"><span class="dig">9</span><span class="sub">WXYZ</span><span class="peek-dot"></span></button>
 
-      <button class="dkey" data-d="*"><span class="dig">*</span><span class="sub"></span><span class="peek-dot"></span></button>
-      <button class="dkey" data-d="0"><span class="dig">0</span><span class="sub">+</span><span class="peek-dot"></span></button>
-      <button class="dkey" data-d="#"><span class="dig">#</span><span class="sub"></span><span class="peek-dot"></span></button>
+      <button type="button" class="dkey" data-d="*">
+        <span class="sym">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <line x1="12" y1="3.2" x2="12" y2="20.8"/>
+            <line x1="4.4" y1="7.6" x2="19.6" y2="16.4"/>
+            <line x1="19.6" y1="7.6" x2="4.4" y2="16.4"/>
+          </svg>
+        </span>
+        <span class="peek-dot"></span>
+      </button>
+      <button type="button" class="dkey" data-d="0"><span class="dig">0</span><span class="sub">+</span><span class="peek-dot"></span></button>
+      <button type="button" class="dkey" data-d="#">
+        <span class="sym">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+            <line x1="9.6" y1="3.5" x2="7.4" y2="20.5"/>
+            <line x1="16.6" y1="3.5" x2="14.4" y2="20.5"/>
+            <line x1="3.8" y1="9.2" x2="20.8" y2="9.2"/>
+            <line x1="3.2" y1="14.8" x2="20.2" y2="14.8"/>
+          </svg>
+        </span>
+        <span class="peek-dot"></span>
+      </button>
     </div>
 
     <div class="call-row">
       <div></div>
-      <button class="call-btn" id="callBtn" aria-label="Call">
-        <svg viewBox="0 0 24 24"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24c1.12.37 2.33.57 3.57.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.61 21 3 13.39 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.24.2 2.45.57 3.57a1 1 0 0 1-.25 1.02l-2.2 2.2z"/></svg>
+      <button type="button" class="call-btn" id="callBtn" aria-label="Call">
+        <svg viewBox="0 0 28 28">
+          <path d="M22.7 19.3c-1.1-.8-2.3-1.6-3.5-2.2-.8-.4-1.7-.3-2.3.3l-1.1 1.1c-.4.4-1 .5-1.5.2-1.8-.9-3.9-3-4.8-4.8-.3-.5-.2-1.1.2-1.5l1.1-1.1c.6-.6.7-1.5.3-2.3-.6-1.2-1.4-2.4-2.2-3.5-.6-.8-1.8-1-2.6-.3L4.9 6.4c-1.1.9-1.5 2.4-1.2 3.8 1.2 5.4 6.6 10.8 12 12 1.4.3 2.9-.1 3.8-1.2l1.2-1.4c.7-.8.5-2-.3-2.6z" transform="translate(1.2,0.8) scale(0.96)"/>
+        </svg>
       </button>
-      <button class="del-btn" id="delBtn" aria-label="Delete">
-        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M22 3H7c-.69 0-1.23.35-1.59.88L0 12l5.41 8.11c.36.53.9.89 1.59.89h15c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-3 12.59L17.59 17 14 13.41 10.41 17 9 15.59 12.59 12 9 8.41 10.41 7 14 10.59 17.59 7 19 8.41 15.41 12 19 15.59z"/></svg>
+      <button type="button" class="del-btn" id="delBtn" aria-label="Delete">
+        <svg viewBox="0 0 30 22">
+          <path class="del-body" d="M10.2 1.5h15.3A3 3 0 0 1 28.5 4.5v13a3 3 0 0 1-3 3H10.2a3 3 0 0 1-2.25-1.02L1.6 12.1a1.7 1.7 0 0 1 0-2.2l6.35-7.38A3 3 0 0 1 10.2 1.5z"/>
+          <path class="del-x" d="M14.6 7.4l7.2 7.2M21.8 7.4l-7.2 7.2" fill="none" stroke-width="2.1" stroke-linecap="round"/>
+        </svg>
       </button>
     </div>
   </div>
 
-  <div class="tabbar" aria-hidden="true">
-    <div class="tab"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg><span>Favorites</span></div>
-    <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Recents</span></div>
-    <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5c1.5-3.2 4.2-4.5 7-4.5s5.5 1.3 7 4.5"/></svg><span>Contacts</span></div>
-    <div class="tab active"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="6" cy="5" r="1.8"/><circle cx="12" cy="5" r="1.8"/><circle cx="18" cy="5" r="1.8"/><circle cx="6" cy="10.5" r="1.8"/><circle cx="12" cy="10.5" r="1.8"/><circle cx="18" cy="10.5" r="1.8"/><circle cx="6" cy="16" r="1.8"/><circle cx="12" cy="16" r="1.8"/><circle cx="18" cy="16" r="1.8"/><circle cx="12" cy="21" r="1.8"/></svg><span>Keypad</span></div>
-    <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6.5" cy="12" r="3.5"/><circle cx="17.5" cy="12" r="3.5"/><line x1="6.5" y1="15.5" x2="17.5" y2="15.5"/></svg><span>Voicemail</span></div>
+  <div class="tabbar-wrap" aria-hidden="true">
+    <div class="tab-pill">
+      <div class="tab">
+        <svg viewBox="0 0 24 24" fill="currentColor">
+          <path d="M19.2 16.5c-.9-.7-1.9-1.3-2.9-1.8-.7-.3-1.4-.2-1.9.3l-.9.9c-.3.3-.8.4-1.2.2-1.5-.8-3.2-2.5-4-4-.2-.4-.1-.9.2-1.2l.9-.9c.5-.5.6-1.2.3-1.9-.5-1-1.1-2-1.8-2.9-.5-.7-1.5-.8-2.2-.2l-1 1c-.9.8-1.2 2-1 3.1 1 4.5 5.4 8.9 9.9 9.9 1.1.2 2.3-.1 3.1-1l1-1c.6-.7.5-1.7-.2-2.2z"/>
+        </svg>
+        <span>Calls</span>
+      </div>
+      <div class="tab">
+        <svg viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19zm0 4.2a3.1 3.1 0 1 1 0 6.2 3.1 3.1 0 0 1 0-6.2zm0 12.8c-2.3 0-4.4-1-5.8-2.6.6-1.7 2.8-2.8 5.8-2.8s5.2 1.1 5.8 2.8c-1.4 1.6-3.5 2.6-5.8 2.6z"/>
+        </svg>
+        <span>Contacts</span>
+      </div>
+      <div class="tab active">
+        <svg viewBox="0 0 24 24" fill="currentColor">
+          <circle cx="6.5" cy="5.2" r="1.85"/><circle cx="12" cy="5.2" r="1.85"/><circle cx="17.5" cy="5.2" r="1.85"/>
+          <circle cx="6.5" cy="10.4" r="1.85"/><circle cx="12" cy="10.4" r="1.85"/><circle cx="17.5" cy="10.4" r="1.85"/>
+          <circle cx="6.5" cy="15.6" r="1.85"/><circle cx="12" cy="15.6" r="1.85"/><circle cx="17.5" cy="15.6" r="1.85"/>
+          <circle cx="12" cy="20.6" r="1.85"/>
+        </svg>
+        <span>Keypad</span>
+      </div>
+    </div>
+    <div class="search-circle">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
+        <circle cx="10.8" cy="10.8" r="6.6"/>
+        <line x1="15.8" y1="15.8" x2="20.5" y2="20.5"/>
+      </svg>
+    </div>
   </div>
 </div>
 
@@ -189,7 +382,7 @@
 "use strict";
 (() => {
   const numDisplay = document.getElementById("numDisplay");
-  const addNumLabel = document.getElementById("addNumLabel");
+  const addContactBtn = document.getElementById("addContactBtn");
   const delBtn = document.getElementById("delBtn");
   const callBtn = document.getElementById("callBtn");
   const dialPad = document.getElementById("dialPad");
@@ -202,14 +395,24 @@
   let targetPhoneDigits = localStorage.getItem("psp_latest_phone_digits") || "";
   let cachedSummaryText = localStorage.getItem("psp_latest_summary_peek") || "";
 
+  // Exact iOS US Phone formatting:
+  // 1-3: 555 | 4-7: 555-1234 | 8-10: (555) 123-4567 | 11 starting with 1: 1 (555) 123-4567
   function formatPhone(raw) {
     const d = raw.replace(/[^0-9+*#]/g, "");
     if (!/^\d+$/.test(d)) return d;
     if (d.length <= 3) return d;
-    if (d.length <= 6) return `(${d.slice(0, 3)}) ${d.slice(3)}`;
+    if (d.length <= 7) return `${d.slice(0, 3)}-${d.slice(3)}`;
     if (d.length <= 10) return `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`;
     if (d.length === 11 && d.startsWith("1")) return `1 (${d.slice(1, 4)}) ${d.slice(4, 7)}-${d.slice(7)}`;
     return d;
+  }
+
+  function hapticLight() {
+    if (window.AuraKit && AuraKit.haptics && typeof AuraKit.haptics.light === "function") {
+      try { AuraKit.haptics.light(); } catch (_) {}
+    } else if (window.Aura && window.Aura.haptic) {
+      try { Aura.haptic("impact", { style: "light" }); } catch (_) {}
+    }
   }
 
   function updatePeekDot() {
@@ -223,10 +426,12 @@
   }
 
   function render() {
-    numDisplay.textContent = formatPhone(dialed);
-    numDisplay.style.fontSize = dialed.length > 13 ? "24px" : (dialed.length > 10 ? "28px" : "34px");
+    const formatted = formatPhone(dialed);
+    numDisplay.textContent = formatted;
+    const len = formatted.length;
+    numDisplay.style.fontSize = len > 17 ? "24px" : (len > 14 ? "30px" : (len > 12 ? "34px" : "38px"));
     const has = dialed.length > 0;
-    addNumLabel.classList.toggle("show", has);
+    addContactBtn.classList.toggle("show", has);
     delBtn.classList.toggle("show", has);
     updatePeekDot();
   }
@@ -283,6 +488,7 @@
     const b = e.target.closest(".dkey");
     if (!b) return;
     b.classList.add("pressed");
+    hapticLight();
     if (b.dataset.d === "0") {
       zeroHeld = false;
       clearTimeout(zeroTimer);
@@ -292,19 +498,19 @@
         summaryPeek.classList.add("show");
         summaryPeek.setAttribute("aria-hidden", "false");
         summaryBackdrop.classList.add("show");
-        if (window.AuraKit && AuraKit.haptics && typeof AuraKit.haptics.light === "function") {
-          try { AuraKit.haptics.light(); } catch (_) {}
-        } else if (window.Aura && window.Aura.haptic) {
-          try { Aura.haptic("impact", { style: "light" }); } catch (_) {}
-        }
+        hapticLight();
         refreshLatestSummary();
       }, 400);
     }
   });
 
+  function releaseKeys() {
+    document.querySelectorAll(".dkey.pressed").forEach(el => el.classList.remove("pressed"));
+  }
+
   dialPad.addEventListener("pointerup", (e) => {
     clearTimeout(zeroTimer);
-    document.querySelectorAll(".dkey.pressed").forEach(el => setTimeout(() => el.classList.remove("pressed"), 90));
+    releaseKeys();
     const b = e.target.closest(".dkey");
     if (!b) return;
     if (b.dataset.d === "0" && zeroHeld) { zeroHeld = false; return; }
@@ -316,14 +522,31 @@
 
   dialPad.addEventListener("pointercancel", () => {
     clearTimeout(zeroTimer);
-    document.querySelectorAll(".dkey.pressed").forEach(el => el.classList.remove("pressed"));
+    releaseKeys();
   });
 
-  delBtn.addEventListener("click", () => {
+  // Backspace tap + hold-to-repeat like real iOS
+  let delHoldTimer = null, delRepeatTimer = null;
+  function stopDelHold() {
+    clearTimeout(delHoldTimer);
+    clearInterval(delRepeatTimer);
+  }
+  delBtn.addEventListener("pointerdown", () => {
     if (!dialed) return;
     dialed = dialed.slice(0, -1);
     render();
+    stopDelHold();
+    delHoldTimer = setTimeout(() => {
+      delRepeatTimer = setInterval(() => {
+        if (!dialed) { stopDelHold(); return; }
+        dialed = dialed.slice(0, -1);
+        render();
+      }, 85);
+    }, 380);
   });
+  delBtn.addEventListener("pointerup", stopDelHold);
+  delBtn.addEventListener("pointercancel", stopDelHold);
+  delBtn.addEventListener("pointerleave", stopDelHold);
 
   callBtn.addEventListener("click", () => {
     const clean = dialed.replace(/[^0-9+*#]/g, "");
