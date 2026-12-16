@@ -51,7 +51,11 @@ const settingsSchema = new mongoose.Schema({
   ntfyFields: { type: [String], default: ['phone'] },
   calcShortcutUrl: { type: String, default: '' },
   calcAutoOpen: { type: Boolean, default: true },
-  calcNotesShortcutName: { type: String, default: 'Enigma Note' }
+  calcNotesShortcutName: { type: String, default: 'Enigma Note' },
+  calcForceSource: { type: String, default: 'datetime' },
+  calcForceMode: { type: String, default: 'diff' },
+  calcForceFixed: { type: String, default: '6417118' },
+  calcForceOffset: { type: Number, default: 0 }
 });
 const Settings = mongoose.model('Settings', settingsSchema);
 
@@ -824,7 +828,15 @@ function readLocalCalcConfig() {
       if (parsed && typeof parsed === 'object') return parsed;
     }
   } catch (_) {}
-  return { shortcutUrl: '', autoOpen: true, notesShortcutName: 'Enigma Note' };
+  return {
+    shortcutUrl: '',
+    autoOpen: true,
+    notesShortcutName: 'Enigma Note',
+    forceSource: 'datetime',
+    forceMode: 'diff',
+    forceFixed: '6417118',
+    forceOffset: 0
+  };
 }
 
 async function getCalcConfig() {
@@ -838,7 +850,11 @@ async function getCalcConfig() {
           autoOpen: typeof doc.calcAutoOpen === 'boolean' ? doc.calcAutoOpen : local.autoOpen,
           notesShortcutName: (typeof doc.calcNotesShortcutName === 'string' && doc.calcNotesShortcutName.trim())
             ? doc.calcNotesShortcutName.trim()
-            : (local.notesShortcutName || 'Enigma Note')
+            : (local.notesShortcutName || 'Enigma Note'),
+          forceSource: (doc.calcForceSource === 'fixed' || doc.calcForceSource === 'datetime') ? doc.calcForceSource : (local.forceSource || 'datetime'),
+          forceMode: (doc.calcForceMode === 'match' || doc.calcForceMode === 'diff') ? doc.calcForceMode : (local.forceMode || 'diff'),
+          forceFixed: typeof doc.calcForceFixed === 'string' && doc.calcForceFixed.trim() ? doc.calcForceFixed.trim() : (local.forceFixed || '6417118'),
+          forceOffset: typeof doc.calcForceOffset === 'number' ? doc.calcForceOffset : (Number(local.forceOffset) || 0)
         };
       }
     } catch (_) {}
@@ -850,7 +866,11 @@ async function saveCalcConfig(nextCfg) {
   const clean = {
     shortcutUrl: String(nextCfg.shortcutUrl || '').trim(),
     autoOpen: nextCfg.autoOpen !== false,
-    notesShortcutName: String(nextCfg.notesShortcutName || '').trim() || 'Enigma Note'
+    notesShortcutName: String(nextCfg.notesShortcutName || '').trim() || 'Enigma Note',
+    forceSource: nextCfg.forceSource === 'fixed' ? 'fixed' : 'datetime',
+    forceMode: nextCfg.forceMode === 'match' ? 'match' : 'diff',
+    forceFixed: String(nextCfg.forceFixed || '6417118').replace(/[^\d.-]/g, '') || '6417118',
+    forceOffset: isNaN(Number(nextCfg.forceOffset)) ? 0 : Math.round(Number(nextCfg.forceOffset))
   };
   try { fs.writeFileSync(CALC_CFG_FILE, JSON.stringify(clean, null, 2)); } catch (_) {}
   if (isDbConnected()) {
@@ -861,7 +881,11 @@ async function saveCalcConfig(nextCfg) {
           $set: {
             calcShortcutUrl: clean.shortcutUrl,
             calcAutoOpen: clean.autoOpen,
-            calcNotesShortcutName: clean.notesShortcutName
+            calcNotesShortcutName: clean.notesShortcutName,
+            calcForceSource: clean.forceSource,
+            calcForceMode: clean.forceMode,
+            calcForceFixed: clean.forceFixed,
+            calcForceOffset: clean.forceOffset
           }
         },
         { upsert: true, new: true }
@@ -887,7 +911,11 @@ app.post('/api/calc/config', async (req, res) => {
     const saved = await saveCalcConfig({
       shortcutUrl: b.shortcutUrl !== undefined ? b.shortcutUrl : cur.shortcutUrl,
       autoOpen: typeof b.autoOpen === 'boolean' ? b.autoOpen : cur.autoOpen,
-      notesShortcutName: b.notesShortcutName !== undefined ? b.notesShortcutName : cur.notesShortcutName
+      notesShortcutName: b.notesShortcutName !== undefined ? b.notesShortcutName : cur.notesShortcutName,
+      forceSource: b.forceSource !== undefined ? b.forceSource : cur.forceSource,
+      forceMode: b.forceMode !== undefined ? b.forceMode : cur.forceMode,
+      forceFixed: b.forceFixed !== undefined ? b.forceFixed : cur.forceFixed,
+      forceOffset: b.forceOffset !== undefined ? b.forceOffset : cur.forceOffset
     });
     res.json({ ok: true, ...saved });
   } catch (err) {

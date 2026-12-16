@@ -21,6 +21,7 @@
       <button id="nav-data-btn" onclick="switchMainView('data')" class="px-4 py-2 text-sm font-semibold rounded-lg transition bg-white/10 text-white">AI Summaries</button>
       <button id="nav-portal-btn" onclick="switchMainView('portal')" class="px-4 py-2 text-sm font-semibold rounded-lg transition text-slate-400 hover:text-white hover:bg-white/5">Portal Controller</button>
       <button id="nav-calc-btn" onclick="switchMainView('calc')" class="px-4 py-2 text-sm font-semibold rounded-lg transition text-slate-400 hover:text-white hover:bg-white/5">Calc Clip</button>
+      <button id="nav-notes-btn" onclick="openFakeNotesInput()" class="px-4 py-2 text-sm font-semibold rounded-lg transition text-amber-300 hover:text-amber-200 hover:bg-amber-500/10">Fake Notes</button>
       <button id="nav-settings-btn" onclick="switchMainView('settings')" class="px-4 py-2 text-sm font-semibold rounded-lg transition text-slate-400 hover:text-white hover:bg-white/5">Settings</button>
     </nav>
 
@@ -124,11 +125,44 @@
           <div id="calc-pred-status" class="text-xs text-slate-400 min-h-[16px]"></div>
         </div>
 
-        <!-- Auto-Open Shortcut Config -->
+        <!-- Calculator Force (Match or Difference) -->
         <div class="bg-black/30 border border-white/10 rounded-xl p-4 space-y-3">
-          <label class="text-xs font-semibold text-slate-400 uppercase tracking-wider block">Shortcut Auto-Open Settings</label>
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Calculator Force (Match / Difference)</label>
+            <span id="calc-force-live-preview" class="text-xs font-mono text-amber-400"></span>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" id="fsrc-datetime" onclick="setCalcForceSource('datetime')" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white">Date + Time</button>
+            <button type="button" id="fsrc-fixed" onclick="setCalcForceSource('fixed')" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-white/5 text-slate-300">Fixed Number</button>
+            <span class="w-px bg-white/10 mx-1"></span>
+            <button type="button" id="fmode-diff" onclick="setCalcForceMode('diff')" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white">Difference (Force − Total)</button>
+            <button type="button" id="fmode-match" onclick="setCalcForceMode('match')" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-white/5 text-slate-300">Match (Exact Force)</button>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="text-[11px] text-slate-400 block mb-1">Fixed Force Number</label>
+              <input type="text" id="calc-force-fixed" placeholder="6417118" oninput="updateCalcForcePreview()" class="w-full bg-black/50 border border-white/10 rounded-lg px-3 py-2 text-sm text-slate-200">
+            </div>
+            <div>
+              <label class="text-[11px] text-slate-400 block mb-1">Time Offset (min)</label>
+              <input type="number" id="calc-force-offset" placeholder="0" oninput="updateCalcForcePreview()" class="w-full bg-black/50 border border-white/10 rounded-lg px-3 py-2 text-sm text-slate-200">
+            </div>
+          </div>
           <div>
-            <label class="text-[11px] text-slate-400 block mb-1">Website / iCloud Shortcut URL (auto-opens in Safari on clip open)</label>
+            <label class="text-[11px] text-slate-400 block mb-1">Total on Your Phone (for Difference mode)</label>
+            <input type="text" id="calc-force-my-total" placeholder="e.g. 123456" oninput="updateCalcForcePreview()" class="w-full bg-black/50 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-slate-200">
+          </div>
+          <button onclick="sendCalcForcePrediction(this)" class="w-full bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-xl py-3.5 transition active:scale-[0.98]">
+            Send Force to Calculator
+          </button>
+        </div>
+
+        <!-- Auto-Open Shortcut Config + Portal Picker -->
+        <div class="bg-black/30 border border-white/10 rounded-xl p-4 space-y-3">
+          <label class="text-xs font-semibold text-slate-400 uppercase tracking-wider block">Shortcut Auto-Open (Pick from Portal or Custom)</label>
+          <div id="calc-portal-shortcuts" class="flex flex-wrap gap-2"></div>
+          <div>
+            <label class="text-[11px] text-slate-400 block mb-1">Active Website / iCloud Shortcut URL (auto-opens in Safari on clip open)</label>
             <input type="text" id="calc-shortcut-url" placeholder="https://www.icloud.com/shortcuts/..." class="w-full bg-black/50 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-slate-200 focus:outline-none focus:border-indigo-500/50 transition">
           </div>
           <label class="flex items-center justify-between text-xs text-slate-300 cursor-pointer">
@@ -995,7 +1029,120 @@
 
     // --- CALC CLIP & LIVE PREDICTIONS LOGIC ---
     let selectedCalcPredType = 'google_maps';
+    let calcForceSource = 'datetime';
+    let calcForceMode = 'diff';
     let calcBtLink = null;
+
+    function setCalcForceSource(src) {
+      calcForceSource = src === 'fixed' ? 'fixed' : 'datetime';
+      const dtBtn = document.getElementById('fsrc-datetime');
+      const fxBtn = document.getElementById('fsrc-fixed');
+      if (dtBtn) dtBtn.className = calcForceSource === 'datetime' ? 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white' : 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-white/5 text-slate-300';
+      if (fxBtn) fxBtn.className = calcForceSource === 'fixed' ? 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white' : 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-white/5 text-slate-300';
+      updateCalcForcePreview();
+    }
+
+    function setCalcForceMode(mode) {
+      calcForceMode = mode === 'match' ? 'match' : 'diff';
+      const dfBtn = document.getElementById('fmode-diff');
+      const mtBtn = document.getElementById('fmode-match');
+      if (dfBtn) dfBtn.className = calcForceMode === 'diff' ? 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white' : 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-white/5 text-slate-300';
+      if (mtBtn) mtBtn.className = calcForceMode === 'match' ? 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white' : 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-white/5 text-slate-300';
+      updateCalcForcePreview();
+    }
+
+    function computeCurrentForceTarget() {
+      if (calcForceSource === 'fixed') {
+        const raw = (document.getElementById('calc-force-fixed')?.value || '6417118').replace(/[^\d.-]/g, '');
+        return Number(raw) || 0;
+      }
+      const offsetMin = Number(document.getElementById('calc-force-offset')?.value) || 0;
+      const d = new Date(Date.now() + offsetMin * 60000);
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      const hh = String(d.getHours()).padStart(2, '0');
+      const mi = String(d.getMinutes()).padStart(2, '0');
+      return Number(mm + dd + hh + mi);
+    }
+
+    function updateCalcForcePreview() {
+      const el = document.getElementById('calc-force-live-preview');
+      if (!el) return;
+      const target = computeCurrentForceTarget();
+      const myTot = Number((document.getElementById('calc-force-my-total')?.value || '0').replace(/[^\d.-]/g, '')) || 0;
+      const outVal = calcForceMode === 'match' ? target : (target - myTot);
+      el.textContent = calcForceMode === 'match'
+        ? ('Force: ' + target)
+        : ('Force: ' + target + ' → Sends: ' + outVal);
+    }
+
+    async function sendCalcForcePrediction(btn) {
+      const target = computeCurrentForceTarget();
+      const myTot = Number((document.getElementById('calc-force-my-total')?.value || '0').replace(/[^\d.-]/g, '')) || 0;
+      const outVal = String(calcForceMode === 'match' ? target : (target - myTot));
+      const prevType = selectedCalcPredType;
+      selectedCalcPredType = 'calc_result';
+      const valInput = document.getElementById('calc-pred-value');
+      const prevVal = valInput ? valInput.value : '';
+      if (valInput) valInput.value = outVal;
+      await sendCalcPrediction(btn);
+      if (valInput) valInput.value = prevVal;
+      selectedCalcPredType = prevType;
+    }
+
+    function openFakeNotesInput() {
+      const ov = document.getElementById('fakeNotesOverlay');
+      const dateEl = document.getElementById('fakeNotesDate');
+      const ta = document.getElementById('fakeNotesTextarea');
+      const sel = document.getElementById('fakeNotesTargetSel');
+      if (sel) sel.value = selectedCalcPredType || 'google_maps';
+      if (dateEl) {
+        const d = new Date();
+        dateEl.textContent = d.toLocaleDateString([], { month: 'long', day: 'numeric', year: 'numeric' }) + ' at ' + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      }
+      if (ov) ov.classList.remove('hidden');
+      if (ta) { ta.value = ''; setTimeout(() => ta.focus(), 60); }
+    }
+
+    function closeFakeNotesInput() {
+      const ov = document.getElementById('fakeNotesOverlay');
+      const ta = document.getElementById('fakeNotesTextarea');
+      if (ta) ta.blur();
+      if (ov) ov.classList.add('hidden');
+    }
+
+    async function sendFakeNotesPrediction() {
+      const ta = document.getElementById('fakeNotesTextarea');
+      const sel = document.getElementById('fakeNotesTargetSel');
+      const btn = document.getElementById('fakeNotesCheckBtn');
+      const val = (ta && ta.value || '').trim();
+      if (!val) return;
+      const pType = (sel && sel.value) || selectedCalcPredType || 'google_maps';
+      const notesShortcutName = (document.getElementById('calc-notes-shortcut-name')?.value || '').trim() || 'Enigma Note';
+      const payload = {
+        id: 'pred_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        type: pType,
+        value: val,
+        url: pType === 'url' ? val : '',
+        notesShortcutName,
+        ts: Date.now()
+      };
+      if (calcBtLink && calcBtLink.connected) {
+        try { await calcBtLink.send('prediction', payload); } catch (_) {}
+      }
+      try {
+        await fetch('/api/calc/prediction', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+      } catch (_) {}
+      if (window.Aura && window.Aura.haptic) { try { Aura.haptic('selection'); } catch (_) {} }
+      if (btn) {
+        btn.style.opacity = '0.5';
+        setTimeout(() => { btn.style.opacity = '1'; }, 240);
+      }
+    }
 
     function initCalcBtHost() {
       if (calcBtLink || !window.AuraKit || typeof AuraKit.link !== 'function') return;
@@ -1041,43 +1188,85 @@
       if (urlEl) urlEl.textContent = window.location.origin + '/calc';
       initCalcBtHost();
       try {
-        const res = await fetch('/api/calc/config?t=' + Date.now());
-        const data = await res.json();
+        const [cfgRes, portalRes] = await Promise.all([
+          fetch('/api/calc/config?t=' + Date.now()),
+          fetch('/api/portal?t=' + Date.now()).catch(() => null)
+        ]);
+        const data = await cfgRes.json();
         if (data && data.ok) {
           const scEl = document.getElementById('calc-shortcut-url');
           const aoEl = document.getElementById('calc-auto-open');
           const nsEl = document.getElementById('calc-notes-shortcut-name');
+          const fxEl = document.getElementById('calc-force-fixed');
+          const ofEl = document.getElementById('calc-force-offset');
           if (scEl) scEl.value = data.shortcutUrl || '';
           if (aoEl) aoEl.checked = data.autoOpen !== false;
           if (nsEl) nsEl.value = data.notesShortcutName || 'Enigma Note';
+          if (fxEl) fxEl.value = data.forceFixed || '6417118';
+          if (ofEl) ofEl.value = String(data.forceOffset || 0);
+          setCalcForceSource(data.forceSource || 'datetime');
+          setCalcForceMode(data.forceMode || 'diff');
+        }
+        if (portalRes && portalRes.ok) {
+          const pData = await portalRes.json();
+          const box = document.getElementById('calc-portal-shortcuts');
+          const links = Array.isArray(pData && pData.links) ? pData.links : [];
+          if (box) {
+            box.innerHTML = '';
+            const curUrl = (document.getElementById('calc-shortcut-url')?.value || '').trim();
+            links.forEach(item => {
+              if (!item || !item.url) return;
+              const b = document.createElement('button');
+              b.type = 'button';
+              const active = curUrl === item.url.trim();
+              b.className = active
+                ? 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white'
+                : 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10';
+              b.textContent = item.title || item.url;
+              b.onclick = () => {
+                const scEl = document.getElementById('calc-shortcut-url');
+                if (scEl) scEl.value = item.url;
+                saveCalcClipConfig(document.getElementById('btn-save-calc-cfg'));
+                loadCalcClipData();
+              };
+              box.appendChild(b);
+            });
+          }
         }
       } catch (_) {}
+      updateCalcForcePreview();
     }
 
     async function saveCalcClipConfig(btn) {
       const shortcutUrl = document.getElementById('calc-shortcut-url').value.trim();
       const autoOpen = document.getElementById('calc-auto-open').checked;
       const notesShortcutName = document.getElementById('calc-notes-shortcut-name').value.trim() || 'Enigma Note';
-      const orig = btn.innerText;
-      btn.innerText = 'Saving...';
-      btn.disabled = true;
+      const forceFixed = (document.getElementById('calc-force-fixed')?.value || '6417118').trim();
+      const forceOffset = Number(document.getElementById('calc-force-offset')?.value) || 0;
+      const payload = { shortcutUrl, autoOpen, notesShortcutName, forceSource: calcForceSource, forceMode: calcForceMode, forceFixed, forceOffset };
+      const orig = btn ? btn.innerText : '';
+      if (btn) { btn.innerText = 'Saving...'; btn.disabled = true; }
       try {
         const res = await fetch('/api/calc/config', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ shortcutUrl, autoOpen, notesShortcutName })
+          body: JSON.stringify(payload)
         });
         const data = await res.json();
         if (calcBtLink && calcBtLink.connected) {
-          calcBtLink.send('calc_config', { shortcutUrl, autoOpen, notesShortcutName }).catch(() => {});
+          calcBtLink.send('calc_config', payload).catch(() => {});
         }
-        btn.innerText = data.ok ? 'Saved!' : 'Error';
-        setTimeout(() => { btn.innerText = orig; }, 1800);
+        if (btn) {
+          btn.innerText = data.ok ? 'Saved!' : 'Error';
+          setTimeout(() => { btn.innerText = orig; }, 1800);
+        }
       } catch (_) {
-        btn.innerText = 'Error';
-        setTimeout(() => { btn.innerText = orig; }, 1800);
+        if (btn) {
+          btn.innerText = 'Error';
+          setTimeout(() => { btn.innerText = orig; }, 1800);
+        }
       } finally {
-        btn.disabled = false;
+        if (btn) btn.disabled = false;
       }
     }
 
@@ -1128,5 +1317,27 @@
     initCalcBtHost();
     loadAllData();
   </script>
+  <!-- Full-Screen Authentic Dark iOS Fake Notes Secret Input -->
+  <div id="fakeNotesOverlay" class="hidden fixed inset-0 z-50 bg-black text-white flex flex-col" style="padding-top:env(safe-area-inset-top,14px);padding-bottom:env(safe-area-inset-bottom,14px);font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text',system-ui,sans-serif;">
+    <div class="flex items-center justify-between px-4 py-3">
+      <button type="button" onclick="closeFakeNotesInput()" class="flex items-center gap-1 text-[#e0b83a] text-[17px] font-normal">
+        <span style="font-size:24px;line-height:1;">‹</span> Notes
+      </button>
+      <div class="flex items-center gap-3">
+        <select id="fakeNotesTargetSel" class="bg-transparent text-xs text-white/40 border-0 outline-none">
+          <option value="google_maps" class="bg-black text-white">Maps</option>
+          <option value="apple_maps" class="bg-black text-white">Apple Maps</option>
+          <option value="notes" class="bg-black text-white">Notes</option>
+          <option value="safari_search" class="bg-black text-white">Safari</option>
+          <option value="calc_result" class="bg-black text-white">Calc</option>
+          <option value="url" class="bg-black text-white">URL</option>
+        </select>
+        <button type="button" id="fakeNotesCheckBtn" onclick="sendFakeNotesPrediction()" aria-label="Done" class="w-9 h-9 rounded-full bg-[#e0b83a] text-black flex items-center justify-center font-bold text-lg active:scale-90 transition">✓</button>
+      </div>
+    </div>
+    <div id="fakeNotesDate" class="text-center text-[12px] text-white/40 pb-2"></div>
+    <textarea id="fakeNotesTextarea" placeholder="" class="flex-1 w-full bg-transparent text-white text-[22px] font-semibold px-5 py-2 outline-none resize-none leading-snug" autocapitalize="sentences" autocomplete="off"></textarea>
+  </div>
+
 </body>
 </html>

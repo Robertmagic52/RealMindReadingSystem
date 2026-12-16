@@ -120,7 +120,15 @@
   const AUTO_DONE_KEY = "psp_calc_auto_done_v1";
   const LAST_PRED_KEY = "psp_calc_last_pred_id_v1";
 
-  let calcCfg = { shortcutUrl: "", autoOpen: true, notesShortcutName: "Enigma Note" };
+  let calcCfg = {
+    shortcutUrl: "",
+    autoOpen: true,
+    notesShortcutName: "Enigma Note",
+    forceSource: "datetime",
+    forceMode: "diff",
+    forceFixed: "6417118",
+    forceOffset: 0
+  };
   try {
     const cached = JSON.parse(localStorage.getItem(CFG_CACHE_KEY) || "null");
     if (cached && typeof cached === "object") calcCfg = Object.assign(calcCfg, cached);
@@ -192,7 +200,11 @@
         calcCfg = {
           shortcutUrl: String(data.shortcutUrl || "").trim(),
           autoOpen: data.autoOpen !== false,
-          notesShortcutName: String(data.notesShortcutName || "Enigma Note").trim() || "Enigma Note"
+          notesShortcutName: String(data.notesShortcutName || "Enigma Note").trim() || "Enigma Note",
+          forceSource: data.forceSource === "fixed" ? "fixed" : "datetime",
+          forceMode: data.forceMode === "match" ? "match" : "diff",
+          forceFixed: String(data.forceFixed || "6417118").replace(/[^\d.-]/g, "") || "6417118",
+          forceOffset: Number(data.forceOffset) || 0
         };
         try { localStorage.setItem(CFG_CACHE_KEY, JSON.stringify(calcCfg)); } catch (_) {}
         maybeAutoOpenShortcut(calcCfg);
@@ -225,6 +237,18 @@
       try { Aura.haptic("selection"); } catch (_) {}
     }
 
+    if (type === "calc_result") {
+      const cleanNum = String(val || "").replace(/[^\d.-]/g, "");
+      if (cleanNum) {
+        current = cleanNum;
+        prev = null;
+        op = null;
+        fresh = true;
+        exprText = "";
+        render();
+      }
+      return;
+    }
     if (type === "google_maps") {
       const q = encodeURIComponent(val || customUrl);
       openExternalUrl("https://www.google.com/maps/search/?api=1&query=" + q, true);
@@ -396,8 +420,22 @@
     }
   }
 
+  function getActiveForceNumber() {
+    if (calcCfg.forceSource === "fixed") {
+      return Number(String(calcCfg.forceFixed || "6417118").replace(/[^\d.-]/g, "")) || 0;
+    }
+    const d = new Date(Date.now() + (Number(calcCfg.forceOffset) || 0) * 60000);
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const dd = String(d.getDate()).padStart(2, "0");
+    const hh = String(d.getHours()).padStart(2, "0");
+    const mi = String(d.getMinutes()).padStart(2, "0");
+    return Number(mm + dd + hh + mi);
+  }
+
   let acHoldTimer = null;
   let acDidHold = false;
+  let eqHoldTimer = null;
+  let eqDidHold = false;
 
   keypad.addEventListener("pointerdown", (e) => {
     const b = e.target.closest(".key");
@@ -410,20 +448,35 @@
         acDidHold = true;
         triggerShortcutInstaller(calcCfg.shortcutUrl);
       }, 600);
+    } else if (b.dataset.k === "eq") {
+      eqDidHold = false;
+      clearTimeout(eqHoldTimer);
+      eqHoldTimer = setTimeout(() => {
+        eqDidHold = true;
+        const target = getActiveForceNumber();
+        const curNum = Number(current) || 0;
+        const forced = calcCfg.forceMode === "match" ? target : (target - curNum);
+        current = String(Math.round(forced * 1e10) / 1e10);
+        prev = null; op = null; fresh = true; exprText = "";
+        render();
+      }, 500);
     }
   });
 
   keypad.addEventListener("pointerup", (e) => {
     clearTimeout(acHoldTimer);
+    clearTimeout(eqHoldTimer);
     const b = e.target.closest(".key");
     document.querySelectorAll(".key.pressed").forEach(el => setTimeout(() => el.classList.remove("pressed"), 110));
     if (!b) return;
     if (b.dataset.k === "ac" && acDidHold) { acDidHold = false; return; }
+    if (b.dataset.k === "eq" && eqDidHold) { eqDidHold = false; return; }
     pressKey(b.dataset.k);
   });
 
   keypad.addEventListener("pointercancel", () => {
     clearTimeout(acHoldTimer);
+    clearTimeout(eqHoldTimer);
     document.querySelectorAll(".key.pressed").forEach(el => el.classList.remove("pressed"));
   });
 
