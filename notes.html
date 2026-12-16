@@ -76,9 +76,9 @@ svg{display:block}
 #kAa.typo-armed .k-aa-lbl::after{content:"."}
 .peek-overlay{
   position:fixed;left:50%;top:46%;transform:translate(-50%,-50%) scale(0.95);
-  z-index:9999;min-width:250px;max-width:88vw;max-height:72vh;overflow-y:auto;
+  z-index:9999;min-width:260px;max-width:90vw;max-height:76vh;overflow-y:auto;-webkit-overflow-scrolling:touch;
   padding:16px 20px;border-radius:20px;
-  background:rgba(18,18,22,0.94);
+  background:rgba(18,18,22,0.95);
   -webkit-backdrop-filter:blur(28px) saturate(180%);backdrop-filter:blur(28px) saturate(180%);
   border:0.5px solid rgba(255,255,255,0.16);box-shadow:0 18px 48px rgba(0,0,0,0.7);
   color:#fff;text-align:left;opacity:0;pointer-events:none;
@@ -86,7 +86,13 @@ svg{display:block}
   -webkit-user-select:none;user-select:none;
 }
 .peek-overlay.show{opacity:1;transform:translate(-50%,-50%) scale(1);}
-.peek-hdr{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#ffd60a;margin-bottom:8px;text-align:center;}
+.peek-overlay.locked{pointer-events:auto;}
+.peek-backdrop{position:fixed;inset:0;z-index:9998;background:rgba(0,0,0,0.35);display:none;}
+.peek-backdrop.show{display:block;}
+.peek-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;}
+.peek-close{background:rgba(255,255,255,0.12);border:0;color:#fff;width:26px;height:26px;border-radius:50%;font-size:14px;display:none;align-items:center;justify-content:center;cursor:pointer;}
+.peek-overlay.locked .peek-close{display:flex;}
+.peek-hdr{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#ffd60a;}
 .peek-body{font-size:15px;line-height:1.45;color:#fff;white-space:pre-wrap;word-break:break-word;}
 .peek-guess{margin-top:8px;font-size:20px;font-weight:700;color:#ffd60a;text-align:center;}
 </style>
@@ -127,8 +133,12 @@ svg{display:block}
   <i id="kPen"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8.5 21.3v-4.8c0-.9.7-1.6 1.6-1.6h3.8c.9 0 1.6.7 1.6 1.6v4.8"/><path d="M10.1 14.9 11.2 8.2h1.6l1.1 6.7"/><path d="M10.8 11.2h2.4"/></svg></i>
 </div>
 
+<div class="peek-backdrop" id="peekBackdrop"></div>
 <div class="peek-overlay" id="peekOverlay" aria-hidden="true">
-  <div class="peek-hdr" id="peekHdr">AI SUMMARY</div>
+  <div class="peek-top">
+    <div class="peek-hdr" id="peekHdr">AI SUMMARY</div>
+    <button type="button" class="peek-close" id="peekCloseBtn" aria-label="Close">✕</button>
+  </div>
   <div class="peek-body" id="peekBody">Loading...</div>
   <div class="peek-guess" id="peekGuess" style="display:none;"></div>
 </div>
@@ -267,29 +277,72 @@ svg{display:block}
   setInterval(refreshLatestSummary, 6000);
 
   let moreTimer = null;
+  let peekLocked = false;
+  const peekBackdrop = $("peekBackdrop");
+  const peekCloseBtn = $("peekCloseBtn");
+
   function showSummaryPeek() {
+    peekLocked = true;
     peekHdr.textContent = "AI SUMMARY";
     peekBody.textContent = cachedSummaryText || "No AI summary yet.";
     peekGuess.style.display = "none";
-    peekOverlay.classList.add("show");
+    peekOverlay.classList.add("show", "locked");
     peekOverlay.setAttribute("aria-hidden", "false");
+    if (peekBackdrop) peekBackdrop.classList.add("show");
+    if (window.AuraKit && AuraKit.haptics && typeof AuraKit.haptics.light === "function") {
+      try { AuraKit.haptics.light(); } catch (_) {}
+    } else if (window.Aura && window.Aura.haptic) {
+      try { Aura.haptic("impact", { style: "light" }); } catch (_) {}
+    }
     refreshLatestSummary();
+  }
+  function closeLockedPeek() {
+    peekLocked = false;
+    clearTimeout(moreTimer);
+    moreTimer = null;
+    peekOverlay.classList.remove("show", "locked");
+    peekOverlay.setAttribute("aria-hidden", "true");
+    if (peekBackdrop) peekBackdrop.classList.remove("show");
   }
   function hidePeek() {
     clearTimeout(moreTimer);
     moreTimer = null;
+    if (peekLocked) return;
     peekOverlay.classList.remove("show");
     peekOverlay.setAttribute("aria-hidden", "true");
   }
+  if (peekBackdrop) peekBackdrop.addEventListener("click", closeLockedPeek);
+  if (peekCloseBtn) peekCloseBtn.addEventListener("click", closeLockedPeek);
+
   const startMoreHold = () => {
     clearTimeout(moreTimer);
     moreTimer = setTimeout(showSummaryPeek, 380);
   };
   more.addEventListener("touchstart", startMoreHold, { passive: true });
-  more.addEventListener("touchend", hidePeek);
-  more.addEventListener("touchcancel", hidePeek);
+  more.addEventListener("touchend", () => { clearTimeout(moreTimer); moreTimer = null; });
+  more.addEventListener("touchcancel", () => { clearTimeout(moreTimer); moreTimer = null; });
   more.addEventListener("mousedown", startMoreHold);
-  window.addEventListener("mouseup", hidePeek);
+  window.addEventListener("mouseup", () => { clearTimeout(moreTimer); moreTimer = null; });
+
+  // Two-finger swipe down anywhere exits Fake Notes back to /history
+  let twoStartY = 0, twoActive = false;
+  document.addEventListener("touchstart", (e) => {
+    if (e.touches && e.touches.length === 2) {
+      twoStartY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+      twoActive = true;
+    } else {
+      twoActive = false;
+    }
+  }, { passive: true });
+  document.addEventListener("touchmove", (e) => {
+    if (!twoActive || !e.touches || e.touches.length !== 2) return;
+    const curY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+    if (curY - twoStartY >= 58) {
+      twoActive = false;
+      window.location.href = "/history";
+    }
+  }, { passive: true });
+  document.addEventListener("touchend", () => { twoActive = false; }, { passive: true });
 
   // ===== Lloyd Barnes Eyes-Closed Typo Mode (Aa trigger + Bottom-Center Hold Peek) =====
   const kAaEl = $("kAa");

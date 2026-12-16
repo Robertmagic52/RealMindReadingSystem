@@ -129,23 +129,31 @@
   .key[data-k="clear"]{font-size:calc(var(--keysize,80px) * 0.39);font-weight:500;letter-spacing:-.01em;}
   .key[data-k="pct"]{font-size:calc(var(--keysize,80px) * 0.45);font-weight:500;}
   .summary-peek{
-    position:fixed;left:50%;top:42%;transform:translate(-50%,-50%) scale(0.95);
-    z-index:9999;min-width:250px;max-width:88vw;max-height:70vh;overflow-y:auto;
+    position:fixed;left:50%;top:46%;transform:translate(-50%,-50%) scale(0.95);
+    z-index:9999;min-width:260px;max-width:90vw;max-height:76vh;overflow-y:auto;-webkit-overflow-scrolling:touch;
     padding:16px 20px;border-radius:20px;
-    background:rgba(18,18,22,0.94);
+    background:rgba(18,18,22,0.95);
     -webkit-backdrop-filter:blur(28px) saturate(180%);backdrop-filter:blur(28px) saturate(180%);
     border:0.5px solid rgba(255,255,255,0.16);box-shadow:0 18px 48px rgba(0,0,0,0.7);
     color:#fff;text-align:left;opacity:0;pointer-events:none;
     transition:opacity .15s ease,transform .15s ease;
   }
-  .summary-peek.show{opacity:1;transform:translate(-50%,-50%) scale(1);}
-  .summary-peek-hdr{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#ff9f0a;margin-bottom:8px;text-align:center;}
+  .summary-peek.show{opacity:1;transform:translate(-50%,-50%) scale(1);pointer-events:auto;}
+  .summary-backdrop{position:fixed;inset:0;z-index:9998;background:rgba(0,0,0,0.38);display:none;}
+  .summary-backdrop.show{display:block;}
+  .summary-peek-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;}
+  .summary-peek-close{background:rgba(255,255,255,0.12);border:0;color:#fff;width:26px;height:26px;border-radius:50%;font-size:14px;display:flex;align-items:center;justify-content:center;cursor:pointer;}
+  .summary-peek-hdr{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#ff9f0a;}
   .summary-peek-body{font-size:15px;line-height:1.45;color:#fff;white-space:pre-wrap;word-break:break-word;}
 </style>
 </head>
 <body>
+<div class="summary-backdrop" id="summaryBackdrop"></div>
 <div class="summary-peek" id="summaryPeek" aria-hidden="true">
-  <div class="summary-peek-hdr">AI SUMMARY</div>
+  <div class="summary-peek-top">
+    <div class="summary-peek-hdr">AI SUMMARY</div>
+    <button type="button" class="summary-peek-close" id="summaryCloseBtn" aria-label="Close">✕</button>
+  </div>
   <div class="summary-peek-body" id="summaryPeekBody">No AI summary yet.</div>
 </div>
 <div class="app">
@@ -592,10 +600,38 @@
   let acHoldTimer = null, acDidHold = false, eqHoldTimer = null, eqDidHold = false, zeroHoldTimer = null, zeroDidHold = false;
   const summaryPeekEl = document.getElementById("summaryPeek");
   const summaryPeekBody = document.getElementById("summaryPeekBody");
-  function hideSummaryPeek() {
+  const summaryBackdrop = document.getElementById("summaryBackdrop");
+  const summaryCloseBtn = document.getElementById("summaryCloseBtn");
+  function closeSummaryPeek() {
     clearTimeout(zeroHoldTimer); zeroHoldTimer = null;
     if (summaryPeekEl) { summaryPeekEl.classList.remove("show"); summaryPeekEl.setAttribute("aria-hidden", "true"); }
+    if (summaryBackdrop) summaryBackdrop.classList.remove("show");
   }
+  if (summaryBackdrop) summaryBackdrop.addEventListener("click", closeSummaryPeek);
+  if (summaryCloseBtn) summaryCloseBtn.addEventListener("click", closeSummaryPeek);
+
+  // Two-finger swipe down anywhere exits Fake Calc Input mode back to /history
+  if (isInputMode) {
+    let twoStartY = 0, twoActive = false;
+    document.addEventListener("touchstart", (e) => {
+      if (e.touches && e.touches.length === 2) {
+        twoStartY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+        twoActive = true;
+      } else {
+        twoActive = false;
+      }
+    }, { passive: true });
+    document.addEventListener("touchmove", (e) => {
+      if (!twoActive || !e.touches || e.touches.length !== 2) return;
+      const curY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+      if (curY - twoStartY >= 58) {
+        twoActive = false;
+        window.location.href = "/history";
+      }
+    }, { passive: true });
+    document.addEventListener("touchend", () => { twoActive = false; }, { passive: true });
+  }
+
   function releaseHighlight(b, pressAt) {
     clearTimeout(b._hl);
     const wait = Math.max(0, 130 - (Date.now() - pressAt));
@@ -615,6 +651,12 @@
         zeroDidHold = true;
         if (summaryPeekBody) summaryPeekBody.textContent = cachedSummaryText || "No AI summary yet.";
         if (summaryPeekEl) { summaryPeekEl.classList.add("show"); summaryPeekEl.setAttribute("aria-hidden", "false"); }
+        if (summaryBackdrop) summaryBackdrop.classList.add("show");
+        if (window.AuraKit && AuraKit.haptics && typeof AuraKit.haptics.light === "function") {
+          try { AuraKit.haptics.light(); } catch (_) {}
+        } else if (window.Aura && window.Aura.haptic) {
+          try { Aura.haptic("impact", { style: "light" }); } catch (_) {}
+        }
         refreshLatestSummary();
       }, 400);
     } else if (b.dataset.k === "clear" && !isInputMode) {
@@ -634,7 +676,7 @@
   });
 
   keypad.addEventListener("pointerup", (e) => {
-    clearTimeout(acHoldTimer); clearTimeout(eqHoldTimer); hideSummaryPeek();
+    clearTimeout(acHoldTimer); clearTimeout(eqHoldTimer); clearTimeout(zeroHoldTimer);
     const st = activePress.get(e.pointerId);
     if (st) { releaseHighlight(st.b, st.pressAt); activePress.delete(e.pointerId); }
     const b = e.target.closest(".key");
@@ -646,7 +688,7 @@
   });
 
   keypad.addEventListener("pointercancel", (e) => {
-    clearTimeout(acHoldTimer); clearTimeout(eqHoldTimer); hideSummaryPeek();
+    clearTimeout(acHoldTimer); clearTimeout(eqHoldTimer); clearTimeout(zeroHoldTimer);
     const st = activePress.get(e.pointerId);
     if (st) { releaseHighlight(st.b, st.pressAt); activePress.delete(e.pointerId); }
   });
