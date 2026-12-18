@@ -420,14 +420,25 @@ svg{display:block}
     kAaEl.classList.remove("typo-armed");
   };
 
-  kAaEl.addEventListener("pointerdown", (e) => e.preventDefault());
-  kAaEl.addEventListener("click", (e) => {
-    e.preventDefault(); e.stopPropagation();
+  kAaEl.setAttribute("tabindex", "-1");
+  let lastAaToggleTs = 0;
+  function toggleTypoMode(e) {
+    if (e) { e.preventDefault(); e.stopPropagation(); }
+    const now = Date.now();
+    if (now - lastAaToggleTs < 260) return;
+    lastAaToggleTs = now;
     window._eyesClosedTypo = !window._eyesClosedTypo;
     kAaEl.classList.toggle("typo-armed", window._eyesClosedTypo);
     if (window._eyesClosedTypo) ensureDictLoaded();
+    if (document.activeElement !== note) {
+      try { note.focus({ preventScroll: true }); } catch (_) { try { note.focus(); } catch (_) {} }
+    }
     if (window.AuraKit && AuraKit.haptics) { try { AuraKit.haptics.impact(window._eyesClosedTypo ? "medium" : "light"); } catch (_) {} }
-  });
+  }
+  kAaEl.addEventListener("touchstart", toggleTypoMode, { passive: false });
+  kAaEl.addEventListener("mousedown", toggleTypoMode);
+  kAaEl.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); });
+  kAaEl.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); });
 
   let insertingScrambled = false;
   note.addEventListener("beforeinput", (e) => {
