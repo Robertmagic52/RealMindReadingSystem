@@ -741,18 +741,23 @@ app.post('/api/save', async (req, res) => {
       links: Array.isArray(body.links) ? body.links : current.links
     });
     try { fs.writeFileSync(PORTAL_FILE, JSON.stringify(merged, null, 2)); } catch (_) {}
+    let savedToDb = false;
     if (isDbConnected()) {
-      let data = await Portal.findOne();
-      if (!data) data = new Portal(merged);
-      else {
-        data.masterRedirect = merged.masterRedirect;
-        data.columns = merged.columns;
-        data.headers = merged.headers;
-        data.links = merged.links;
-      }
-      await data.save();
+      await Portal.findOneAndUpdate(
+        {},
+        {
+          $set: {
+            masterRedirect: merged.masterRedirect,
+            columns: merged.columns,
+            headers: merged.headers,
+            links: merged.links
+          }
+        },
+        { upsert: true, new: true }
+      );
+      savedToDb = true;
     }
-    return res.status(200).json({ success: true, data: merged });
+    return res.status(200).json({ success: true, savedToDb, data: merged });
   } catch (err) {
     return res.status(500).json({ success: false, error: err.message });
   }

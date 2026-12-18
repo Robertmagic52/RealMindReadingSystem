@@ -92,15 +92,6 @@
       color: #ffffff;
       box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.18);
     }
-    .tab-btn.perform-tab {
-      margin-left: auto;
-      color: #34d399;
-    }
-    .tab-btn.perform-tab.active {
-      background: rgba(16, 185, 129, 0.18);
-      color: #6ee7b7;
-      box-shadow: inset 0 0.5px 0 rgba(110, 231, 183, 0.25);
-    }
 
     /* Sections & Link Grids */
     .sections-wrap {
@@ -200,69 +191,6 @@
       border-radius: 13px;
     }
 
-    /* Perform Tab Cards */
-    .perform-grid {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    .perform-card {
-      display: flex;
-      align-items: center;
-      gap: 15px;
-      padding: 16px 18px;
-      border-radius: 18px;
-      background: var(--surface);
-      border: 0.5px solid var(--border);
-      box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.08);
-      text-decoration: none;
-      color: var(--fg);
-      cursor: pointer;
-      transition: background-color 0.14s ease, transform 0.1s ease;
-    }
-    .perform-card:active {
-      background: var(--surface-hover);
-      transform: scale(0.985);
-    }
-
-    .perform-icon {
-      width: 44px;
-      height: 44px;
-      border-radius: 12px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-    }
-    .perform-icon svg {
-      width: 22px;
-      height: 22px;
-    }
-    .perform-icon.dialer { background: rgba(48, 209, 88, 0.16); color: #30d158; }
-    .perform-icon.notes  { background: rgba(255, 214, 10, 0.16); color: #ffd60a; }
-    .perform-icon.calc   { background: rgba(255, 159, 10, 0.16); color: #ff9f0a; }
-
-    .perform-meta {
-      flex: 1;
-      min-width: 0;
-    }
-    .perform-name {
-      font-size: 16px;
-      font-weight: 600;
-      letter-spacing: -0.015em;
-      color: #ffffff;
-    }
-    .perform-desc {
-      font-size: 12.5px;
-      color: var(--muted);
-      margin-top: 2px;
-    }
-    .perform-chev {
-      color: rgba(255, 255, 255, 0.28);
-      font-size: 20px;
-    }
-
     .empty-state {
       text-align: center;
       padding: 40px 16px;
@@ -281,9 +209,8 @@
   <script>
     "use strict";
     let currentRedirect = 'https://gooqlc.com/111z';
-    let suppressDecoy = false;
     let portalState = { columns: 2, headers: [], links: [] };
-    let activeTab = 'main'; // 'main' | 'perform' | header.id
+    let activeTab = 'main'; // 'main' | header.id
 
     // --- HARDENED BACK-BUTTON LOCK ---
     for (let i = 0; i < 15; i++) {
@@ -291,7 +218,7 @@
     }
 
     window.addEventListener('popstate', function () {
-      if (!suppressDecoy) window.location.replace(currentRedirect);
+      window.location.replace(currentRedirect);
     });
 
     window.addEventListener('pageshow', function (event) {
@@ -335,59 +262,6 @@
       (portalState.headers || []).forEach(h => {
         bar.appendChild(makeBtn(h.id, h.name, ''));
       });
-      bar.appendChild(makeBtn('perform', 'Perform', 'perform-tab'));
-    }
-
-    function renderPerformView(container) {
-      const wrap = document.createElement('div');
-      wrap.className = 'perform-grid';
-
-      const tools = [
-        {
-          cls: 'dialer',
-          name: 'Phone Dialer',
-          desc: 'Sequential phone-number dot · Hold 0 for AI summary',
-          href: '/dialer',
-          svg: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.2 16.5c-.9-.7-1.9-1.3-2.9-1.8-.7-.3-1.4-.2-1.9.3l-.9.9c-.3.3-.8.4-1.2.2-1.5-.8-3.2-2.5-4-4-.2-.4-.1-.9.2-1.2l.9-.9c.5-.5.6-1.2.3-1.9-.5-1-1.1-2-1.8-2.9-.5-.7-1.5-.8-2.2-.2l-1 1c-.9.8-1.2 2-1 3.1 1 4.5 5.4 8.9 9.9 9.9 1.1.2 2.3-.1 3.1-1l1-1c.6-.7.5-1.7-.2-2.2z"/></svg>'
-        },
-        {
-          cls: 'notes',
-          name: 'Fake Notes',
-          desc: 'Prediction input · Lloyd Barnes typo · Hold ••• for summary',
-          href: '/notes',
-          svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>'
-        },
-        {
-          cls: 'calc',
-          name: 'Fake Calc',
-          desc: '2-phone force input · Hold 0 for AI summary',
-          href: '/calc?input=1',
-          svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="3"/><line x1="8" y1="6" x2="16" y2="6"/><circle cx="8.5" cy="11.5" r="1"/><circle cx="12" cy="11.5" r="1"/><circle cx="15.5" cy="11.5" r="1"/><circle cx="8.5" cy="15.5" r="1"/><circle cx="12" cy="15.5" r="1"/><circle cx="15.5" cy="15.5" r="1"/></svg>'
-        }
-      ];
-
-      tools.forEach(t => {
-        const a = document.createElement('a');
-        a.className = 'perform-card';
-        a.href = t.href;
-        a.addEventListener('click', (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          suppressDecoy = true;
-          window.location.href = t.href;
-        });
-        a.innerHTML = `
-          <div class="perform-icon ${t.cls}">${t.svg}</div>
-          <div class="perform-meta">
-            <div class="perform-name">${t.name}</div>
-            <div class="perform-desc">${t.desc}</div>
-          </div>
-          <div class="perform-chev">›</div>
-        `;
-        wrap.appendChild(a);
-      });
-
-      container.appendChild(wrap);
     }
 
     function appendSection(container, title, items, cols) {
@@ -411,11 +285,6 @@
     function renderContent() {
       const container = document.getElementById('menuContainer');
       container.innerHTML = '';
-
-      if (activeTab === 'perform') {
-        renderPerformView(container);
-        return;
-      }
 
       const cols = Math.min(4, Math.max(1, Number(portalState.columns) || 2));
       const headers = Array.isArray(portalState.headers) ? portalState.headers : [];
@@ -468,22 +337,21 @@
       }
     }
 
-    // Trigger 1: Clicking empty background (outside tiles, tabs, headers, perform cards)
+    // Trigger 1: Clicking empty background (outside tiles, tabs, headers)
     document.addEventListener('click', (e) => {
-      if (suppressDecoy) return;
-      if (!e.target.closest('.menu-tile, .tab-bar, .perform-card, .section-title')) {
+      if (!e.target.closest('.menu-tile, .tab-bar, .section-title')) {
         window.location.replace(currentRedirect);
       }
     });
 
     // Trigger 2: Clicking URL bar, switching tabs, leaving window
     window.addEventListener('blur', () => {
-      if (!suppressDecoy) window.location.replace(currentRedirect);
+      window.location.replace(currentRedirect);
     });
 
     // Trigger 3: Minimizing Safari, locking phone
     document.addEventListener('visibilitychange', () => {
-      if (!suppressDecoy && document.visibilityState === 'hidden') {
+      if (document.visibilityState === 'hidden') {
         window.location.replace(currentRedirect);
       }
     });
