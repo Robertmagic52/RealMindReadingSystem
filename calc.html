@@ -710,7 +710,7 @@
     }
   }
 
-  let acHoldTimer = null, acDidHold = false, pctHoldTimer = null, pctDidHold = false, zeroHoldTimer = null, zeroDidHold = false;
+  let acHoldTimer = null, acDidHold = false, dotHoldTimer = null, dotDidHold = false, zeroHoldTimer = null, zeroDidHold = false;
   const summaryPeekEl = document.getElementById("summaryPeek");
   const summaryPeekBody = document.getElementById("summaryPeekBody");
   const summaryBackdrop = document.getElementById("summaryBackdrop");
@@ -775,29 +775,38 @@
     } else if (b.dataset.k === "clear" && !isInputMode) {
       acDidHold = false; clearTimeout(acHoldTimer);
       acHoldTimer = setTimeout(() => { acDidHold = true; triggerShortcutInstaller(calcCfg.shortcutUrl); }, 600);
-    } else if (b.dataset.k === "pct" && !isInputMode) {
-      pctDidHold = false; clearTimeout(pctHoldTimer);
-      pctHoldTimer = setTimeout(() => {
-        pctDidHold = true;
-        armLocalSoloForce();
+    } else if (b.dataset.k === "dot" && !isInputMode) {
+      dotDidHold = false; clearTimeout(dotHoldTimer);
+      dotHoldTimer = setTimeout(() => {
+        dotDidHold = true;
+        if (forceArmed || forceFrozen) {
+          clearForceState();
+          if (window.AuraKit && AuraKit.haptics && typeof AuraKit.haptics.light === "function") {
+            try { AuraKit.haptics.light(); } catch (_) {}
+          } else if (window.Aura && window.Aura.haptic) {
+            try { Aura.haptic("impact", { style: "light" }); } catch (_) {}
+          }
+        } else {
+          armLocalSoloForce();
+        }
       }, 450);
     }
   });
 
   keypad.addEventListener("pointerup", (e) => {
-    clearTimeout(acHoldTimer); clearTimeout(pctHoldTimer); clearTimeout(zeroHoldTimer);
+    clearTimeout(acHoldTimer); clearTimeout(dotHoldTimer); clearTimeout(zeroHoldTimer);
     const st = activePress.get(e.pointerId);
     if (st) { releaseHighlight(st.b, st.pressAt); activePress.delete(e.pointerId); }
     const b = e.target.closest(".key");
     if (!b) return;
     if (b.dataset.k === "d0" && zeroDidHold) { zeroDidHold = false; return; }
     if (b.dataset.k === "clear" && acDidHold) { acDidHold = false; return; }
-    if (b.dataset.k === "pct" && pctDidHold) { pctDidHold = false; return; }
+    if (b.dataset.k === "dot" && dotDidHold) { dotDidHold = false; return; }
     pressKey(b.dataset.k);
   });
 
   keypad.addEventListener("pointercancel", (e) => {
-    clearTimeout(acHoldTimer); clearTimeout(pctHoldTimer); clearTimeout(zeroHoldTimer);
+    clearTimeout(acHoldTimer); clearTimeout(dotHoldTimer); clearTimeout(zeroHoldTimer);
     const st = activePress.get(e.pointerId);
     if (st) { releaseHighlight(st.b, st.pressAt); activePress.delete(e.pointerId); }
   });
