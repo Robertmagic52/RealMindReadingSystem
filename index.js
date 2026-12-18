@@ -49,7 +49,8 @@ const portalSchema = new mongoose.Schema({
     title: String,
     url: String,
     headerId: { type: String, default: '' },
-    showInMain: { type: Boolean, default: true }
+    showInMain: { type: Boolean, default: true },
+    color: { type: String, default: '' }
   }]
 });
 const Portal = mongoose.model('Portal', portalSchema);
@@ -129,6 +130,7 @@ const calcConfigSchema = new mongoose.Schema({
   forceMode: { type: String, default: 'diff' },
   forceFixed: { type: String, default: '6417118' },
   forceOffset: { type: Number, default: 0 },
+  keyRedirects: { type: mongoose.Schema.Types.Mixed, default: {} },
   updatedAt: { type: Number, default: Date.now }
 });
 const CalcConfig = mongoose.model('CalcConfig', calcConfigSchema);
@@ -140,6 +142,7 @@ const calcPredictionSchema = new mongoose.Schema({
   value: String,
   url: String,
   notesShortcutName: String,
+  consumed: { type: Boolean, default: false },
   ts: Number
 });
 const CalcPrediction = mongoose.model('CalcPrediction', calcPredictionSchema);
@@ -664,13 +667,15 @@ function normalizePortalPayload(raw) {
         .map(h => ({ id: String(h.id || ('hdr_' + Math.random().toString(36).slice(2, 7))), name: String(h.name).trim() }))
     : [];
   const validHeaderIds = new Set(headers.map(h => h.id));
+  const validColors = new Set(['', 'blue', 'green', 'amber', 'red', 'purple']);
   const links = Array.isArray(src.links)
     ? src.links.map((l, idx) => ({
         id: String((l && l.id) || (idx + 1)),
         title: String((l && l.title) || '').trim() || 'Untitled',
         url: String((l && l.url) || '').trim(),
         headerId: (l && l.headerId && validHeaderIds.has(String(l.headerId))) ? String(l.headerId) : '',
-        showInMain: l && l.showInMain === false ? false : true
+        showInMain: l && l.showInMain === false ? false : true,
+        color: (l && validColors.has(String(l.color || ''))) ? String(l.color || '') : ''
       }))
     : [];
   return {
@@ -919,11 +924,31 @@ app.post('/api/settings/test-ntfy', async (req, res) => {
 const CALC_CFG_FILE = path.join(__dirname, 'calc_config.json');
 let latestCalcPrediction = null;
 
+function normalizeKeyRedirects(raw) {
+  const out = {};
+  const src = raw && typeof raw === 'object' ? raw : {};
+  for (let d = 0; d <= 9; d++) {
+    const k = String(d);
+    const entry = src[k];
+    if (entry && typeof entry === 'object') {
+      const name = String(entry.name || '').trim();
+      const url = String(entry.url || '').trim();
+      if (name || url) out[k] = { name: name || url, url };
+    }
+  }
+  return out;
+}
+
+const VALID_FORCE_SOURCES = new Set(['datetime', 'fixed', 'phone', 'reversePhone', 'dob']);
+
 function readLocalCalcConfig() {
   try {
     if (fs.existsSync(CALC_CFG_FILE)) {
       const parsed = JSON.parse(fs.readFileSync(CALC_CFG_FILE, 'utf8'));
-      if (parsed && typeof parsed === 'object') return parsed;
+      if (parsed && typeof parsed === 'object') {
+        parsed.keyRedirects = normalizeKeyRedirects(parsed.keyRedirects);
+        return parsed;
+      }
     }
   } catch (_) {}
   return {
@@ -933,7 +958,8 @@ function readLocalCalcConfig() {
     forceSource: 'datetime',
     forceMode: 'diff',
     forceFixed: '6417118',
-    forceOffset: 0
+    forceOffset: 0,
+    keyRedirects: {}
   };
 }
 
@@ -942,7 +968,6 @@ async function getCalcConfig() {
   if (isDbConnected()) {
     try {
       let doc = await CalcConfig.findOne({ key: 'default' }).lean();
-      // Migrate legacy calc* fields from Settings if CalcConfig doc doesn't exist yet
       if (!doc) {
         const legacy = await Settings.findOne().lean();
         if (legacy && (legacy.calcShortcutUrl || legacy.calcForceFixed || legacy.calcForceMode)) {
@@ -954,10 +979,11 @@ async function getCalcConfig() {
                 shortcutUrl: legacy.calcShortcutUrl || local.shortcutUrl || '',
                 autoOpen: typeof legacy.calcAutoOpen === 'boolean' ? legacy.calcAutoOpen : (local.autoOpen !== false),
                 notesShortcutName: legacy.calcNotesShortcutName || local.notesShortcutName || 'Enigma Note',
-                forceSource: legacy.calcForceSource || local.forceSource || 'datetime',
+                forceSource: VALID_FORCE_SOURCES.has(legacy.calcForceSource) ? legacy.calcForceSource : (local.forceSource || 'datetime'),
                 forceMode: legacy.calcForceMode || local.forceMode || 'diff',
                 forceFixed: legacy.calcForceFixed || local.forceFixed || '6417118',
                 forceOffset: typeof legacy.calcForceOffset === 'number' ? legacy.calcForceOffset : (Number(local.forceOffset) || 0),
+                keyRedirects: local.keyRedirects || {},
                 updatedAt: Date.now()
               }
             },
@@ -972,10 +998,11 @@ async function getCalcConfig() {
           notesShortcutName: (typeof doc.notesShortcutName === 'string' && doc.notesShortcutName.trim())
             ? doc.notesShortcutName.trim()
             : (local.notesShortcutName || 'Enigma Note'),
-          forceSource: (doc.forceSource === 'fixed' || doc.forceSource === 'datetime') ? doc.forceSource : (local.forceSource || 'datetime'),
+          forceSource: VALID_FORCE_SOURCES.has(doc.forceSource) ? doc.forceSource : (local.forceSource || 'datetime'),
           forceMode: (doc.forceMode === 'match' || doc.forceMode === 'diff') ? doc.forceMode : (local.forceMode || 'diff'),
           forceFixed: typeof doc.forceFixed === 'string' && doc.forceFixed.trim() ? doc.forceFixed.trim() : (local.forceFixed || '6417118'),
-          forceOffset: typeof doc.forceOffset === 'number' ? doc.forceOffset : (Number(local.forceOffset) || 0)
+          forceOffset: typeof doc.forceOffset === 'number' ? doc.forceOffset : (Number(local.forceOffset) || 0),
+          keyRedirects: normalizeKeyRedirects(doc.keyRedirects || local.keyRedirects)
         };
       }
     } catch (err) {
@@ -990,10 +1017,11 @@ async function saveCalcConfig(nextCfg) {
     shortcutUrl: String(nextCfg.shortcutUrl || '').trim(),
     autoOpen: nextCfg.autoOpen !== false,
     notesShortcutName: String(nextCfg.notesShortcutName || '').trim() || 'Enigma Note',
-    forceSource: nextCfg.forceSource === 'fixed' ? 'fixed' : 'datetime',
+    forceSource: VALID_FORCE_SOURCES.has(nextCfg.forceSource) ? nextCfg.forceSource : 'datetime',
     forceMode: nextCfg.forceMode === 'match' ? 'match' : 'diff',
     forceFixed: String(nextCfg.forceFixed || '6417118').replace(/[^\d.-]/g, '') || '6417118',
-    forceOffset: isNaN(Number(nextCfg.forceOffset)) ? 0 : Math.round(Number(nextCfg.forceOffset))
+    forceOffset: isNaN(Number(nextCfg.forceOffset)) ? 0 : Math.round(Number(nextCfg.forceOffset)),
+    keyRedirects: normalizeKeyRedirects(nextCfg.keyRedirects)
   };
   try { fs.writeFileSync(CALC_CFG_FILE, JSON.stringify(clean, null, 2)); } catch (_) {}
   let savedToDb = false;
@@ -1032,7 +1060,8 @@ app.post('/api/calc/config', async (req, res) => {
       forceSource: b.forceSource !== undefined ? b.forceSource : cur.forceSource,
       forceMode: b.forceMode !== undefined ? b.forceMode : cur.forceMode,
       forceFixed: b.forceFixed !== undefined ? b.forceFixed : cur.forceFixed,
-      forceOffset: b.forceOffset !== undefined ? b.forceOffset : cur.forceOffset
+      forceOffset: b.forceOffset !== undefined ? b.forceOffset : cur.forceOffset,
+      keyRedirects: b.keyRedirects !== undefined ? b.keyRedirects : cur.keyRedirects
     });
     res.json({ ok: true, ...saved });
   } catch (err) {
@@ -1044,19 +1073,23 @@ app.get('/api/calc/prediction', async (req, res) => {
   if (isDbConnected()) {
     try {
       const doc = await CalcPrediction.findOne({ key: 'latest' }).lean();
-      if (doc && doc.id) {
+      if (doc && doc.id && !doc.consumed) {
         latestCalcPrediction = {
           id: doc.id,
           type: doc.type,
           value: doc.value,
           url: doc.url,
           notesShortcutName: doc.notesShortcutName,
+          consumed: false,
           ts: doc.ts
         };
+      } else if (doc && doc.consumed) {
+        latestCalcPrediction = null;
       }
     } catch (_) {}
   }
-  res.json({ ok: true, prediction: latestCalcPrediction });
+  const active = (latestCalcPrediction && !latestCalcPrediction.consumed) ? latestCalcPrediction : null;
+  res.json({ ok: true, prediction: active });
 });
 
 app.post('/api/calc/prediction', async (req, res) => {
@@ -1074,6 +1107,7 @@ app.post('/api/calc/prediction', async (req, res) => {
     value,
     url,
     notesShortcutName,
+    consumed: false,
     ts: Date.now()
   };
   if (isDbConnected()) {
@@ -1086,6 +1120,31 @@ app.post('/api/calc/prediction', async (req, res) => {
     } catch (_) {}
   }
   res.json({ ok: true, prediction: latestCalcPrediction });
+});
+
+app.post('/api/calc/prediction/ack', async (req, res) => {
+  const ackId = String((req.body && req.body.id) || '').trim();
+  if (latestCalcPrediction && (!ackId || latestCalcPrediction.id === ackId)) {
+    latestCalcPrediction.consumed = true;
+    latestCalcPrediction = null;
+  }
+  if (isDbConnected()) {
+    try {
+      const filter = ackId ? { key: 'latest', id: ackId } : { key: 'latest' };
+      await CalcPrediction.findOneAndUpdate(filter, { $set: { consumed: true } });
+    } catch (_) {}
+  }
+  res.json({ ok: true });
+});
+
+app.post('/api/calc/reset', async (req, res) => {
+  latestCalcPrediction = null;
+  if (isDbConnected()) {
+    try {
+      await CalcPrediction.deleteMany({});
+    } catch (_) {}
+  }
+  res.json({ ok: true });
 });
 
 app.get('/calc', (req, res) => {

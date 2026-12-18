@@ -148,6 +148,11 @@
       transform: scale(0.975);
       border-color: rgba(255, 255, 255, 0.18);
     }
+    .menu-tile.tint-blue   { background: rgba(10, 132, 255, 0.14); border-color: rgba(10, 132, 255, 0.28); }
+    .menu-tile.tint-green  { background: rgba(48, 209, 88, 0.14);  border-color: rgba(48, 209, 88, 0.28); }
+    .menu-tile.tint-amber  { background: rgba(255, 159, 10, 0.14); border-color: rgba(255, 159, 10, 0.28); }
+    .menu-tile.tint-red    { background: rgba(255, 69, 58, 0.14);  border-color: rgba(255, 69, 58, 0.28); }
+    .menu-tile.tint-purple { background: rgba(191, 90, 242, 0.14); border-color: rgba(191, 90, 242, 0.28); }
 
     .menu-tile .tile-label {
       display: -webkit-box;
@@ -229,7 +234,7 @@
 
     function createTile(item) {
       const tile = document.createElement('a');
-      tile.className = 'menu-tile';
+      tile.className = 'menu-tile' + (item.color ? (' tint-' + item.color) : '');
       tile.href = item.url;
       tile.target = '_blank';
       tile.rel = 'noopener noreferrer';
@@ -318,19 +323,44 @@
       appendSection(container, headerObj ? headerObj.name : '', group, cols);
     }
 
+    const PORTAL_CACHE_KEY = 'psp_portal_cache_v1';
+
+    function applyPortalPayload(data) {
+      if (!data || typeof data !== 'object') return;
+      if (data.masterRedirect) currentRedirect = data.masterRedirect;
+      portalState = {
+        columns: data.columns || 2,
+        headers: Array.isArray(data.headers) ? data.headers : [],
+        links: Array.isArray(data.links) ? data.links : []
+      };
+      renderTabs();
+      renderContent();
+    }
+
+    // 0ms instant load from localStorage cache
+    try {
+      const cachedRaw = localStorage.getItem(PORTAL_CACHE_KEY);
+      if (cachedRaw) applyPortalPayload(JSON.parse(cachedRaw));
+    } catch (_) {}
+
     async function fetchConfig() {
       try {
         const res = await fetch('/api/portal?t=' + Date.now(), { cache: 'no-store' });
         const data = await res.json();
         if (data.success) {
-          if (data.masterRedirect) currentRedirect = data.masterRedirect;
-          portalState = {
+          const payload = {
+            masterRedirect: data.masterRedirect || currentRedirect,
             columns: data.columns || 2,
             headers: Array.isArray(data.headers) ? data.headers : [],
             links: Array.isArray(data.links) ? data.links : []
           };
-          renderTabs();
-          renderContent();
+          const serialized = JSON.stringify(payload);
+          let prevSerialized = '';
+          try { prevSerialized = localStorage.getItem(PORTAL_CACHE_KEY) || ''; } catch (_) {}
+          if (serialized !== prevSerialized) {
+            try { localStorage.setItem(PORTAL_CACHE_KEY, serialized); } catch (_) {}
+            applyPortalPayload(payload);
+          }
         }
       } catch (err) {
         console.warn('Backend unavailable');

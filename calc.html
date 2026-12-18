@@ -128,6 +128,16 @@
   .key[data-k="back"]{font-size:calc(var(--keysize,80px) * 0.50);font-weight:500;}
   .key[data-k="clear"]{font-size:calc(var(--keysize,80px) * 0.39);font-weight:500;letter-spacing:-.01em;}
   .key[data-k="pct"]{font-size:calc(var(--keysize,80px) * 0.45);font-weight:500;}
+  .key .key-redir-lbl{
+    position:absolute;bottom:6px;left:4px;right:4px;z-index:2;
+    font-size:10px;font-weight:600;line-height:1.05;
+    color:rgba(255,214,10,0.95);
+    text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    opacity:0;pointer-events:none;transition:opacity 0.14s ease;
+    letter-spacing:-0.01em;
+  }
+  .keypad.show-redirs .key.has-redir .key-redir-lbl{opacity:1;}
+  .keypad.show-redirs .key.has-redir{padding-bottom:10px;}
   .summary-peek{
     position:fixed;left:50%;top:46%;transform:translate(-50%,-50%) scale(0.95);
     z-index:9999;min-width:260px;max-width:90vw;max-height:76vh;overflow-y:auto;-webkit-overflow-scrolling:touch;
@@ -192,6 +202,94 @@
 <script>
 "use strict";
 (() => {
+  const sp = new URLSearchParams(window.location.search || "");
+  const isInputMode = sp.get("input") === "1";
+
+  // --- POST-CLOSE FAKE WEB CALCULATOR COVER-UP ---
+  // First App Clip launch sets both sessionStorage (lives while clip stays open, even across Safari jumps)
+  // and localStorage (survives after App Clip is closed). Next time clip is opened after being closed,
+  // sessionStorage is gone while localStorage remains -> renders clunky fake web calculator cover-up.
+  const DECOY_KEY = "psp_calc_opened_once_v1";
+  const LIVE_SESSION_KEY = "psp_calc_live_session_v1";
+  if (!isInputMode) {
+    if (sp.get("reset") === "1" || sp.get("live") === "1") {
+      try { localStorage.removeItem(DECOY_KEY); } catch (_) {}
+    }
+    let openedBefore = false, liveSession = false;
+    try {
+      openedBefore = localStorage.getItem(DECOY_KEY) === "1";
+      liveSession = sessionStorage.getItem(LIVE_SESSION_KEY) === "1";
+    } catch (_) {}
+    if (openedBefore && !liveSession) {
+      document.title = "Basic Calculator";
+      document.body.style.cssText = "margin:0;background:#d8dde6;font-family:Arial,Helvetica,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;color:#222;";
+      document.body.innerHTML = `
+        <div style="width:min(320px,90vw);background:#f3f5f8;border:2px solid #9aa5b5;border-radius:8px;padding:14px;box-shadow:0 4px 12px rgba(0,0,0,0.12);">
+          <div id="decoyTitle" style="font-size:13px;font-weight:700;color:#4a5568;margin-bottom:8px;text-align:center;letter-spacing:0.3px;">Basic Calculator</div>
+          <input id="decoyDisp" type="text" readonly value="0" style="width:100%;box-sizing:border-box;background:#fff;border:2px inset #b8c2cf;border-radius:4px;padding:10px 8px;font-size:26px;font-family:'Courier New',monospace;text-align:right;color:#111;margin-bottom:10px;" />
+          <div id="decoyPad" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;">
+            <button data-k="C" style="padding:13px 0;font-size:16px;font-weight:700;background:#e53e3e;color:#fff;border:1px solid #c53030;border-radius:4px;">C</button>
+            <button data-k="B" style="padding:13px 0;font-size:16px;font-weight:700;background:#cbd5e0;color:#222;border:1px solid #a0aec0;border-radius:4px;">DEL</button>
+            <button data-k="/" style="padding:13px 0;font-size:16px;font-weight:700;background:#4299e1;color:#fff;border:1px solid #3182ce;border-radius:4px;">/</button>
+            <button data-k="*" style="padding:13px 0;font-size:16px;font-weight:700;background:#4299e1;color:#fff;border:1px solid #3182ce;border-radius:4px;">*</button>
+            <button data-k="7" style="padding:13px 0;font-size:17px;font-weight:700;background:#fff;color:#111;border:1px solid #a0aec0;border-radius:4px;">7</button>
+            <button data-k="8" style="padding:13px 0;font-size:17px;font-weight:700;background:#fff;color:#111;border:1px solid #a0aec0;border-radius:4px;">8</button>
+            <button data-k="9" style="padding:13px 0;font-size:17px;font-weight:700;background:#fff;color:#111;border:1px solid #a0aec0;border-radius:4px;">9</button>
+            <button data-k="-" style="padding:13px 0;font-size:16px;font-weight:700;background:#4299e1;color:#fff;border:1px solid #3182ce;border-radius:4px;">-</button>
+            <button data-k="4" style="padding:13px 0;font-size:17px;font-weight:700;background:#fff;color:#111;border:1px solid #a0aec0;border-radius:4px;">4</button>
+            <button data-k="5" style="padding:13px 0;font-size:17px;font-weight:700;background:#fff;color:#111;border:1px solid #a0aec0;border-radius:4px;">5</button>
+            <button data-k="6" style="padding:13px 0;font-size:17px;font-weight:700;background:#fff;color:#111;border:1px solid #a0aec0;border-radius:4px;">6</button>
+            <button data-k="+" style="padding:13px 0;font-size:16px;font-weight:700;background:#4299e1;color:#fff;border:1px solid #3182ce;border-radius:4px;">+</button>
+            <button data-k="1" style="padding:13px 0;font-size:17px;font-weight:700;background:#fff;color:#111;border:1px solid #a0aec0;border-radius:4px;">1</button>
+            <button data-k="2" style="padding:13px 0;font-size:17px;font-weight:700;background:#fff;color:#111;border:1px solid #a0aec0;border-radius:4px;">2</button>
+            <button data-k="3" style="padding:13px 0;font-size:17px;font-weight:700;background:#fff;color:#111;border:1px solid #a0aec0;border-radius:4px;">3</button>
+            <button data-k="=" style="grid-row:span 2;padding:13px 0;font-size:18px;font-weight:700;background:#38a169;color:#fff;border:1px solid #2f855a;border-radius:4px;">=</button>
+            <button data-k="0" style="grid-column:span 2;padding:13px 0;font-size:17px;font-weight:700;background:#fff;color:#111;border:1px solid #a0aec0;border-radius:4px;">0</button>
+            <button data-k="." style="padding:13px 0;font-size:17px;font-weight:700;background:#fff;color:#111;border:1px solid #a0aec0;border-radius:4px;">.</button>
+          </div>
+        </div>`;
+      const disp = document.getElementById("decoyDisp");
+      let expr = "";
+      document.getElementById("decoyPad").addEventListener("click", (e) => {
+        const b = e.target.closest("button");
+        if (!b) return;
+        const k = b.dataset.k;
+        if (k === "C") { expr = ""; disp.value = "0"; return; }
+        if (k === "B") { expr = expr.slice(0, -1); disp.value = expr || "0"; return; }
+        if (k === "=") {
+          try {
+            if (/^[0-9+\-*/.\s]+$/.test(expr) && expr) {
+              const r = Function('"use strict";return (' + expr + ')')();
+              expr = isFinite(r) ? String(Math.round(r * 1e10) / 1e10) : "Error";
+            }
+          } catch (_) { expr = "Error"; }
+          disp.value = expr || "0";
+          return;
+        }
+        if (expr === "Error") expr = "";
+        expr += k;
+        disp.value = expr;
+      });
+      // Secret performer reset: triple-tap "Basic Calculator" header
+      let dtaps = 0, dtimer = null;
+      document.getElementById("decoyTitle").addEventListener("click", () => {
+        dtaps++;
+        clearTimeout(dtimer);
+        if (dtaps >= 3) {
+          try { localStorage.removeItem(DECOY_KEY); } catch (_) {}
+          window.location.reload();
+          return;
+        }
+        dtimer = setTimeout(() => { dtaps = 0; }, 650);
+      });
+      return;
+    }
+    try {
+      sessionStorage.setItem(LIVE_SESSION_KEY, "1");
+      localStorage.setItem(DECOY_KEY, "1");
+    } catch (_) {}
+  }
+
   const OP = inner => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round">${inner}</svg>`;
   const SVG_SIGN = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"><line x1="1.2" y1="7.6" x2="8.8" y2="7.6"/><line x1="5.0" y1="3.8" x2="5.0" y2="11.4"/><line x1="4.9" y1="22.2" x2="18.2" y2="2.6"/><line x1="14.4" y1="17.9" x2="21.9" y2="17.9"/></svg>`;
   const SVG_DOT = `<svg viewBox="0 0 24 24"><circle cx="12" cy="19.9" r="1.5" fill="currentColor"/></svg>`;
@@ -219,6 +317,11 @@
     b.className = "key" + (kind === "fn" ? " fn" : kind === "op" ? " op" : "");
     b.dataset.k = k;
     if (label.startsWith("<")) b.innerHTML = label; else b.textContent = label;
+    if (k.startsWith("d") && k.length === 2) {
+      const rl = document.createElement("span");
+      rl.className = "key-redir-lbl";
+      b.appendChild(rl);
+    }
     keypad.appendChild(b);
   }
 
@@ -237,7 +340,7 @@
 
   const CFG_CACHE_KEY = "psp_calc_cfg_v1";
   const AUTO_DONE_KEY = "psp_calc_auto_done_v1";
-  const LAST_PRED_KEY = "psp_calc_last_pred_id_v1";
+  const HANDLED_PREDS_KEY = "psp_calc_handled_preds_v1";
 
   let calcCfg = {
     shortcutUrl: "",
@@ -246,16 +349,52 @@
     forceSource: "datetime",
     forceMode: "diff",
     forceFixed: "6417118",
-    forceOffset: 0
+    forceOffset: 0,
+    keyRedirects: {}
   };
   try {
     const cached = JSON.parse(localStorage.getItem(CFG_CACHE_KEY) || "null");
     if (cached && typeof cached === "object") calcCfg = Object.assign(calcCfg, cached);
   } catch (_) {}
 
-  let lastHandledPredId = "";
-  try { lastHandledPredId = sessionStorage.getItem(LAST_PRED_KEY) || ""; } catch (_) {}
+  let handledPredIds = [];
+  try {
+    const arr = JSON.parse(localStorage.getItem(HANDLED_PREDS_KEY) || "[]");
+    if (Array.isArray(arr)) handledPredIds = arr;
+  } catch (_) {}
   const pageLoadedAt = Date.now();
+
+  function hasHandledPred(pid) {
+    return !!pid && handledPredIds.includes(pid);
+  }
+  function markPredHandled(pid) {
+    if (!pid) return;
+    if (!handledPredIds.includes(pid)) {
+      handledPredIds.push(pid);
+      if (handledPredIds.length > 50) handledPredIds = handledPredIds.slice(-50);
+      try { localStorage.setItem(HANDLED_PREDS_KEY, JSON.stringify(handledPredIds)); } catch (_) {}
+    }
+    fetch("/api/calc/prediction/ack", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: pid }),
+      keepalive: true
+    }).catch(() => {});
+  }
+
+  function applyKeyRedirectLabels() {
+    const map = (calcCfg && calcCfg.keyRedirects && typeof calcCfg.keyRedirects === "object") ? calcCfg.keyRedirects : {};
+    for (let d = 0; d <= 9; d++) {
+      const btn = keypad.querySelector(`.key[data-k="d${d}"]`);
+      if (!btn) continue;
+      const lbl = btn.querySelector(".key-redir-lbl");
+      const entry = map[String(d)];
+      const has = !!(entry && entry.url);
+      btn.classList.toggle("has-redir", has);
+      if (lbl) lbl.textContent = has ? (entry.name || entry.url) : "";
+    }
+  }
+  applyKeyRedirectLabels();
 
   function normalizeHttps(raw) {
     const s = String(raw || "").trim();
@@ -307,9 +446,6 @@
     openExternalUrl(raw, true);
   }
 
-  const sp = new URLSearchParams(window.location.search || "");
-  const isInputMode = sp.get("input") === "1";
-
   function maybeAutoOpenShortcut(cfg) {
     if (isInputMode || sp.get("noauto") === "1") return;
     if (!cfg || cfg.autoOpen === false || !cfg.shortcutUrl) return;
@@ -330,16 +466,19 @@
       if (!res.ok) return;
       const data = await res.json();
       if (data && data.ok) {
+        const validSources = ["datetime", "fixed", "phone", "reversePhone", "dob"];
         calcCfg = {
           shortcutUrl: String(data.shortcutUrl || "").trim(),
           autoOpen: data.autoOpen !== false,
           notesShortcutName: String(data.notesShortcutName || "Enigma Note").trim() || "Enigma Note",
-          forceSource: data.forceSource === "fixed" ? "fixed" : "datetime",
+          forceSource: validSources.includes(data.forceSource) ? data.forceSource : "datetime",
           forceMode: data.forceMode === "match" ? "match" : "diff",
           forceFixed: String(data.forceFixed || "6417118").replace(/[^\d.-]/g, "") || "6417118",
-          forceOffset: Number(data.forceOffset) || 0
+          forceOffset: Number(data.forceOffset) || 0,
+          keyRedirects: (data.keyRedirects && typeof data.keyRedirects === "object") ? data.keyRedirects : {}
         };
         try { localStorage.setItem(CFG_CACHE_KEY, JSON.stringify(calcCfg)); } catch (_) {}
+        applyKeyRedirectLabels();
         maybeAutoOpenShortcut(calcCfg);
       }
     } catch (_) {}
@@ -347,14 +486,11 @@
   fetchCalcConfig();
 
   function handleIncomingPrediction(pred) {
-    if (!pred || typeof pred !== "object") return;
+    if (!pred || typeof pred !== "object" || pred.consumed) return;
     const pid = String(pred.id || "");
-    if (pid && pid === lastHandledPredId) return;
+    if (pid && hasHandledPred(pid)) return;
     if (pred.ts && Number(pred.ts) < (pageLoadedAt - 45000)) return;
-    if (pid) {
-      lastHandledPredId = pid;
-      try { sessionStorage.setItem(LAST_PRED_KEY, pid); } catch (_) {}
-    }
+    if (pid) markPredHandled(pid);
 
     const type = String(pred.type || "safari_search").trim();
     const val = String(pred.value || "").trim();
@@ -412,10 +548,12 @@
       link.on("disconnect", syncDot);
       if (!isInputMode) {
         link.onMessage("prediction", (pred) => handleIncomingPrediction(pred));
+        link.onMessage("reset", () => clearForceState());
         link.onMessage("calc_config", (cfg) => {
           if (!cfg || typeof cfg !== "object") return;
           calcCfg = Object.assign(calcCfg, cfg);
           try { localStorage.setItem(CFG_CACHE_KEY, JSON.stringify(calcCfg)); } catch (_) {}
+          applyKeyRedirectLabels();
         });
       }
     } catch (_) {}
@@ -451,6 +589,7 @@
   }
 
   let cachedSummaryText = localStorage.getItem("psp_latest_summary_peek") || "";
+  let latestSummaryObj = null;
   function formatSummary(s) {
     if (!s || typeof s !== "object") return "No AI summary yet.";
     const lines = [];
@@ -469,20 +608,20 @@
     return lines.join("\n") || "No AI summary yet.";
   }
   async function refreshLatestSummary() {
-    if (!isInputMode) return;
     try {
       const r = await fetch("/api/summaries/latest?t=" + Date.now(), { cache: "no-store" });
       if (!r.ok) return;
       const d = await r.json();
       const s = (d && (d.summary || d.data || d)) || null;
       if (s && (s.name || s.phone || s.text || s.dob || s.estimatedLocation)) {
+        latestSummaryObj = s;
         cachedSummaryText = formatSummary(s);
         try { localStorage.setItem("psp_latest_summary_peek", cachedSummaryText); } catch (_) {}
       }
     } catch (_) {}
   }
+  refreshLatestSummary();
   if (isInputMode) {
-    refreshLatestSummary();
     setInterval(refreshLatestSummary, 6000);
     const clk = document.getElementById("clockBtn");
     if (clk) {
@@ -602,7 +741,35 @@
   }
   function opSym(o) { return o === "add" ? "+" : o === "sub" ? "−" : o === "mul" ? "×" : o === "div" ? "÷" : ""; }
 
+  function parseDobDigits(dobStr) {
+    const raw = String(dobStr || "").trim();
+    if (!raw) return 0;
+    const dt = new Date(raw);
+    if (!isNaN(dt.getTime())) {
+      return Number(
+        String(dt.getMonth() + 1).padStart(2, "0") +
+        String(dt.getDate()).padStart(2, "0") +
+        String(dt.getFullYear())
+      ) || 0;
+    }
+    return Number(raw.replace(/\D/g, "")) || 0;
+  }
+
   function getActiveForceNumber() {
+    if (calcCfg.forceSource === "phone") {
+      const d = String((latestSummaryObj && latestSummaryObj.phone) || "").replace(/\D/g, "");
+      return Number(d.length === 11 && d.startsWith("1") ? d.slice(1) : d) || 0;
+    }
+    if (calcCfg.forceSource === "reversePhone") {
+      const rev = String((latestSummaryObj && latestSummaryObj.reversePhone) || "").replace(/\D/g, "");
+      if (rev) return Number(rev) || 0;
+      const d = String((latestSummaryObj && latestSummaryObj.phone) || "").replace(/\D/g, "");
+      const clean = d.length === 11 && d.startsWith("1") ? d.slice(1) : d;
+      return Number(clean.split("").reverse().join("")) || 0;
+    }
+    if (calcCfg.forceSource === "dob") {
+      return parseDobDigits(latestSummaryObj && latestSummaryObj.dob);
+    }
     if (calcCfg.forceSource === "fixed") return Number(String(calcCfg.forceFixed || "6417118").replace(/[^\d.-]/g, "")) || 0;
     const d = new Date(Date.now() + (Number(calcCfg.forceOffset) || 0) * 60000);
     return Number(
@@ -613,7 +780,30 @@
     );
   }
 
+  let showRedirectsMode = false;
+  function setShowRedirectsMode(on) {
+    showRedirectsMode = !!on;
+    keypad.classList.toggle("show-redirs", showRedirectsMode);
+    if (showRedirectsMode) applyKeyRedirectLabels();
+  }
+
   function pressKey(k) {
+    // Keypad Number Redirects mode (toggled by Hold AC)
+    if (!isInputMode && showRedirectsMode) {
+      if (k.startsWith("d") && k.length === 2) {
+        const digit = k.slice(1);
+        const entry = calcCfg && calcCfg.keyRedirects && calcCfg.keyRedirects[digit];
+        setShowRedirectsMode(false);
+        if (entry && entry.url) {
+          openExternalUrl(entry.url, true);
+          return;
+        }
+      } else {
+        setShowRedirectsMode(false);
+        if (k === "clear") return;
+      }
+    }
+
     // Spectator SmartCalc-style force handling
     if (!isInputMode && (forceArmed || forceFrozen)) {
       if (k.startsWith("d")) {
@@ -774,7 +964,15 @@
       }, 400);
     } else if (b.dataset.k === "clear" && !isInputMode) {
       acDidHold = false; clearTimeout(acHoldTimer);
-      acHoldTimer = setTimeout(() => { acDidHold = true; triggerShortcutInstaller(calcCfg.shortcutUrl); }, 600);
+      acHoldTimer = setTimeout(() => {
+        acDidHold = true;
+        setShowRedirectsMode(!showRedirectsMode);
+        if (window.AuraKit && AuraKit.haptics && typeof AuraKit.haptics.light === "function") {
+          try { AuraKit.haptics.light(); } catch (_) {}
+        } else if (window.Aura && window.Aura.haptic) {
+          try { Aura.haptic("impact", { style: "light" }); } catch (_) {}
+        }
+      }, 400);
     } else if (b.dataset.k === "dot" && !isInputMode) {
       dotDidHold = false; clearTimeout(dotHoldTimer);
       dotHoldTimer = setTimeout(() => {

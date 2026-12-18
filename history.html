@@ -96,11 +96,12 @@
 
         <!-- Portal Links -->
         <div class="space-y-3">
-          <div class="flex items-center justify-between">
+          <div class="flex items-center justify-between flex-wrap gap-2">
             <label class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Portal Links</label>
-            <span class="text-[11px] text-slate-500">Uncheck "Main" to hide a link from the default Main tab</span>
+            <span class="text-[11px] text-slate-500">Uncheck "Show in Main" to hide from Main tab</span>
           </div>
-          <div id="portal-links-list" class="space-y-3"></div>
+          <div id="portal-filter-bar" class="flex items-center gap-1.5 flex-wrap"></div>
+          <div id="portal-links-list" class="space-y-2.5"></div>
           
           <button type="button" onclick="addPortalLink()" class="w-full bg-white/[0.02] hover:bg-white/[0.05] border border-dashed border-white/20 text-indigo-400 hover:text-indigo-300 text-sm font-semibold rounded-2xl py-3.5 transition">
             + Add Link
@@ -158,7 +159,10 @@
           <h1 class="text-xl font-semibold tracking-tight text-white">Calculator App Clip</h1>
           <p class="text-xs text-slate-400 mt-1">Auto-open your Shortcut in Safari on launch and send instant predictions to Maps, Notes, or Safari.</p>
         </div>
-        <span id="calc-bt-badge" class="text-[11px] font-semibold px-3 py-1 rounded-full bg-white/5 border border-white/10 text-slate-400">BT Direct: Standby</span>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="resetCalcBetweenSets(this)" class="text-[11px] font-semibold px-3 py-1.5 rounded-full bg-red-500/10 hover:bg-red-500/20 border border-red-500/25 text-red-300 transition active:scale-95">Reset Between Sets</button>
+          <span id="calc-bt-badge" class="text-[11px] font-semibold px-3 py-1.5 rounded-full bg-white/5 border border-white/10 text-slate-400">BT Direct: Standby</span>
+        </div>
       </header>
 
       <div class="space-y-6 max-w-lg">
@@ -196,7 +200,10 @@
           </div>
           <div class="flex flex-wrap gap-2">
             <button type="button" id="fsrc-datetime" onclick="setCalcForceSource('datetime', true)" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white">Date + Time</button>
-            <button type="button" id="fsrc-fixed" onclick="setCalcForceSource('fixed', true)" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-white/5 text-slate-300">Fixed Number</button>
+            <button type="button" id="fsrc-fixed" onclick="setCalcForceSource('fixed', true)" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-white/5 text-slate-300">Fixed</button>
+            <button type="button" id="fsrc-phone" onclick="setCalcForceSource('phone', true)" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-white/5 text-slate-300">Phone</button>
+            <button type="button" id="fsrc-reversePhone" onclick="setCalcForceSource('reversePhone', true)" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-white/5 text-slate-300">Rev Phone</button>
+            <button type="button" id="fsrc-dob" onclick="setCalcForceSource('dob', true)" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-white/5 text-slate-300">DOB</button>
             <span class="w-px bg-white/10 mx-1"></span>
             <button type="button" id="fmode-diff" onclick="setCalcForceMode('diff', true)" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white">Difference (Force − Total)</button>
             <button type="button" id="fmode-match" onclick="setCalcForceMode('match', true)" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-white/5 text-slate-300">Match (Exact Force)</button>
@@ -238,6 +245,18 @@
           </div>
           <button id="btn-save-calc-cfg" onclick="saveCalcClipConfig(this)" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl py-3.5 transition active:scale-[0.98]">
             Save Calc Clip Settings
+          </button>
+        </div>
+
+        <!-- Keypad Number Redirects (0-9) — Hold AC on /calc to reveal labels & tap to launch -->
+        <div class="bg-black/30 border border-white/10 rounded-xl p-4 space-y-3">
+          <div>
+            <label class="text-xs font-semibold text-slate-400 uppercase tracking-wider block">Keypad Number Redirects (0–9)</label>
+            <p class="text-[11px] text-slate-500 mt-0.5">Hold <span class="text-slate-300 font-semibold">AC</span> on /calc to display each redirect name under its digit, then tap any number to open in Safari.</p>
+          </div>
+          <div id="calc-key-redirects-list" class="space-y-2"></div>
+          <button type="button" onclick="saveCalcClipConfig(this)" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl py-3 transition active:scale-[0.98]">
+            Save Keypad Redirects
           </button>
         </div>
       </div>
@@ -834,6 +853,13 @@
     // --- PORTAL CONTROLLER LOGIC ---
     let portalColumns = 2;
     let portalHeaders = [];
+    let portalFilterHeader = '__all__';
+
+    function setPortalFilter(hdrId) {
+      syncPortalInputs();
+      portalFilterHeader = hdrId;
+      renderPortal();
+    }
 
     function setPortalColumns(cols) {
       portalColumns = Math.min(4, Math.max(1, Number(cols) || 2));
@@ -858,7 +884,8 @@
           title: l.title || '',
           url: l.url || '',
           headerId: l.headerId || '',
-          showInMain: l.showInMain !== false
+          showInMain: l.showInMain !== false,
+          color: l.color || ''
         })) : [];
         renderPortalHeaders();
         renderPortal();
@@ -931,45 +958,53 @@
     }
 
     function renderPortal() {
+      const fbar = document.getElementById('portal-filter-bar');
+      if (fbar) {
+        const filters = [{ id: '__all__', name: 'All (' + portalLinks.length + ')' }, { id: '', name: 'General' }]
+          .concat(portalHeaders.map(h => ({ id: h.id, name: h.name || 'Untitled' })));
+        fbar.innerHTML = filters.map(f => {
+          const active = portalFilterHeader === f.id;
+          return `<button type="button" onclick="setPortalFilter('${escapeHtml(f.id)}')" class="px-2.5 py-1 text-[11px] font-semibold rounded-lg transition ${active ? 'bg-indigo-600 text-white' : 'bg-white/5 text-slate-400 hover:text-white'}">${escapeHtml(f.name)}</button>`;
+        }).join('');
+      }
       const container = document.getElementById('portal-links-list');
       container.innerHTML = '';
+      const colorOptsList = [
+        { v: '', l: 'Default' }, { v: 'blue', l: 'Blue' }, { v: 'green', l: 'Green' },
+        { v: 'amber', l: 'Amber' }, { v: 'red', l: 'Red' }, { v: 'purple', l: 'Purple' }
+      ];
       portalLinks.forEach((item, index) => {
+        if (portalFilterHeader !== '__all__' && (item.headerId || '') !== portalFilterHeader) return;
         const isFirst = index === 0;
         const isLast = index === portalLinks.length - 1;
         const headerOpts = ['<option value="">General (No Header)</option>']
           .concat(portalHeaders.map(h => `<option value="${escapeHtml(h.id)}" ${item.headerId === h.id ? 'selected' : ''}>${escapeHtml(h.name || 'Untitled')}</option>`))
           .join('');
+        const colorOpts = colorOptsList.map(c => `<option value="${c.v}" ${(item.color || '') === c.v ? 'selected' : ''}>${c.l}</option>`).join('');
         const div = document.createElement('div');
-        div.className = 'bg-white/[0.03] border border-white/10 rounded-2xl p-4 portal-card';
+        div.className = 'bg-white/[0.03] border border-white/10 rounded-2xl p-3.5 portal-card';
+        div.dataset.idx = String(index);
         div.innerHTML = `
-          <div class="flex items-center justify-between gap-2 mb-3 flex-wrap">
-            <div class="flex items-center gap-3">
-              <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wide">Link #${index + 1}</div>
-              <label class="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-300 bg-black/40 border border-white/10 rounded-lg px-2.5 py-1 cursor-pointer select-none">
+          <div class="flex items-center justify-between gap-2 mb-2.5 flex-wrap">
+            <div class="flex items-center gap-2.5">
+              <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wide">#${index + 1}</div>
+              <label class="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-300 bg-black/40 border border-white/10 rounded-lg px-2 py-0.5 cursor-pointer select-none">
                 <input type="checkbox" class="link-show-main accent-indigo-500" ${item.showInMain !== false ? 'checked' : ''} />
                 <span>Show in Main</span>
               </label>
+              <select class="link-color bg-black/40 border border-white/10 rounded-lg px-2 py-0.5 text-[11px] text-slate-300 focus:outline-none">${colorOpts}</select>
             </div>
-            <div class="flex items-center gap-1.5">
-              <button type="button" onclick="movePortalLink(${index}, -1)" ${isFirst ? 'disabled' : ''} class="text-xs font-bold px-2.5 py-1 rounded-lg transition ${isFirst ? 'text-slate-700 bg-white/[0.02] cursor-not-allowed' : 'text-slate-300 bg-white/5 hover:bg-white/10 active:scale-95'}" title="Move Up">↑</button>
-              <button type="button" onclick="movePortalLink(${index}, 1)" ${isLast ? 'disabled' : ''} class="text-xs font-bold px-2.5 py-1 rounded-lg transition ${isLast ? 'text-slate-700 bg-white/[0.02] cursor-not-allowed' : 'text-slate-300 bg-white/5 hover:bg-white/10 active:scale-95'}" title="Move Down">↓</button>
-              <button type="button" onclick="removePortalLink(${index})" class="text-[10px] font-semibold text-red-400 hover:text-red-300 bg-red-500/10 hover:bg-red-500/20 px-2.5 py-1 rounded-lg transition ml-1">Delete</button>
-            </div>
-          </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label class="text-[11px] text-slate-500 block mb-1">Title</label>
-              <input type="text" class="link-title w-full bg-black/50 border border-white/10 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500/50 transition" value="${escapeHtml(item.title)}" />
-            </div>
-            <div>
-              <label class="text-[11px] text-slate-500 block mb-1">Section Header</label>
-              <select class="link-header w-full bg-black/50 border border-white/10 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500/50 transition">${headerOpts}</select>
+            <div class="flex items-center gap-1">
+              <button type="button" onclick="movePortalLink(${index}, -1)" ${isFirst ? 'disabled' : ''} class="text-xs font-bold px-2 py-1 rounded-lg transition ${isFirst ? 'text-slate-700 bg-white/[0.02] cursor-not-allowed' : 'text-slate-300 bg-white/5 hover:bg-white/10 active:scale-95'}" title="Move Up">↑</button>
+              <button type="button" onclick="movePortalLink(${index}, 1)" ${isLast ? 'disabled' : ''} class="text-xs font-bold px-2 py-1 rounded-lg transition ${isLast ? 'text-slate-700 bg-white/[0.02] cursor-not-allowed' : 'text-slate-300 bg-white/5 hover:bg-white/10 active:scale-95'}" title="Move Down">↓</button>
+              <button type="button" onclick="removePortalLink(${index})" class="text-[10px] font-semibold text-red-400 hover:text-red-300 bg-red-500/10 hover:bg-red-500/20 px-2 py-1 rounded-lg transition ml-0.5">Delete</button>
             </div>
           </div>
-          <div class="mt-3">
-            <label class="text-[11px] text-slate-500 block mb-1">Target URL</label>
-            <input type="text" class="link-url w-full bg-black/50 border border-white/10 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500/50 transition" value="${escapeHtml(item.url)}" />
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <input type="text" placeholder="Title" class="link-title w-full bg-black/50 border border-white/10 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500/50 transition" value="${escapeHtml(item.title)}" />
+            <select class="link-header w-full bg-black/50 border border-white/10 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500/50 transition">${headerOpts}</select>
           </div>
+          <input type="text" placeholder="https://..." class="link-url mt-2 w-full bg-black/50 border border-white/10 rounded-xl px-3 py-2 text-xs text-slate-300 font-mono focus:outline-none focus:border-indigo-500/50 transition" value="${escapeHtml(item.url)}" />
         `;
         container.appendChild(div);
       });
@@ -977,7 +1012,8 @@
 
     function syncPortalInputs() {
       const cards = document.querySelectorAll('.portal-card');
-      cards.forEach((card, i) => {
+      cards.forEach((card) => {
+        const i = Number(card.dataset.idx);
         if (portalLinks[i]) {
           portalLinks[i].title = card.querySelector('.link-title').value;
           portalLinks[i].url = card.querySelector('.link-url').value;
@@ -985,6 +1021,8 @@
           portalLinks[i].headerId = hdrSel ? hdrSel.value : '';
           const smCb = card.querySelector('.link-show-main');
           portalLinks[i].showInMain = smCb ? smCb.checked : true;
+          const colSel = card.querySelector('.link-color');
+          portalLinks[i].color = colSel ? colSel.value : '';
         }
       });
     }
@@ -1213,12 +1251,18 @@
     let calcForceMode = 'diff';
     let calcBtLink = null;
 
+    let calcKeyRedirects = {};
+
     function setCalcForceSource(src, shouldSave) {
-      calcForceSource = src === 'fixed' ? 'fixed' : 'datetime';
-      const dtBtn = document.getElementById('fsrc-datetime');
-      const fxBtn = document.getElementById('fsrc-fixed');
-      if (dtBtn) dtBtn.className = calcForceSource === 'datetime' ? 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white' : 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-white/5 text-slate-300';
-      if (fxBtn) fxBtn.className = calcForceSource === 'fixed' ? 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white' : 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-white/5 text-slate-300';
+      const allowed = ['datetime', 'fixed', 'phone', 'reversePhone', 'dob'];
+      calcForceSource = allowed.includes(src) ? src : 'datetime';
+      allowed.forEach(key => {
+        const b = document.getElementById('fsrc-' + key);
+        if (!b) return;
+        b.className = calcForceSource === key
+          ? 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white'
+          : 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-white/5 text-slate-300';
+      });
       updateCalcForcePreview();
       if (shouldSave) saveCalcClipConfig(document.getElementById('btn-save-calc-cfg'));
     }
@@ -1233,7 +1277,35 @@
       if (shouldSave) saveCalcClipConfig(document.getElementById('btn-save-calc-cfg'));
     }
 
+    function parseDobDigits(dobStr) {
+      const raw = String(dobStr || '').trim();
+      if (!raw) return 0;
+      const dt = new Date(raw);
+      if (!isNaN(dt.getTime())) {
+        const mm = String(dt.getMonth() + 1).padStart(2, '0');
+        const dd = String(dt.getDate()).padStart(2, '0');
+        const yyyy = String(dt.getFullYear());
+        return Number(mm + dd + yyyy) || 0;
+      }
+      return Number(raw.replace(/\D/g, '')) || 0;
+    }
+
     function computeCurrentForceTarget() {
+      const latest = Array.isArray(summariesData) && summariesData.length ? summariesData[0] : null;
+      if (calcForceSource === 'phone') {
+        const d = String((latest && latest.phone) || '').replace(/\D/g, '');
+        return Number(d.length === 11 && d.startsWith('1') ? d.slice(1) : d) || 0;
+      }
+      if (calcForceSource === 'reversePhone') {
+        const rev = String((latest && latest.reversePhone) || '').replace(/\D/g, '');
+        if (rev) return Number(rev) || 0;
+        const d = String((latest && latest.phone) || '').replace(/\D/g, '');
+        const clean = d.length === 11 && d.startsWith('1') ? d.slice(1) : d;
+        return Number(clean.split('').reverse().join('')) || 0;
+      }
+      if (calcForceSource === 'dob') {
+        return parseDobDigits(latest && latest.dob);
+      }
       if (calcForceSource === 'fixed') {
         const raw = (document.getElementById('calc-force-fixed')?.value || '6417118').replace(/[^\d.-]/g, '');
         return Number(raw) || 0;
@@ -1245,6 +1317,59 @@
       const hh = String(d.getHours()).padStart(2, '0');
       const mi = String(d.getMinutes()).padStart(2, '0');
       return Number(mm + dd + hh + mi);
+    }
+
+    function renderCalcKeyRedirects() {
+      const box = document.getElementById('calc-key-redirects-list');
+      if (!box) return;
+      box.innerHTML = '';
+      for (let d = 1; d <= 10; d++) {
+        const key = String(d === 10 ? 0 : d);
+        const entry = (calcKeyRedirects && calcKeyRedirects[key]) || { name: '', url: '' };
+        const row = document.createElement('div');
+        row.className = 'grid grid-cols-[28px_1fr_1.4fr] gap-2 items-center';
+        row.innerHTML = `
+          <div class="w-7 h-7 rounded-full bg-white/10 text-white text-xs font-bold flex items-center justify-center">${key}</div>
+          <input type="text" data-kr-name="${key}" placeholder="Label" value="${escapeHtml(entry.name || '')}" class="bg-black/50 border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500/50" />
+          <input type="text" data-kr-url="${key}" placeholder="https://..." value="${escapeHtml(entry.url || '')}" class="bg-black/50 border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-slate-300 font-mono focus:outline-none focus:border-indigo-500/50" />
+        `;
+        box.appendChild(row);
+      }
+    }
+
+    function collectCalcKeyRedirects() {
+      const out = {};
+      for (let d = 0; d <= 9; d++) {
+        const key = String(d);
+        const nameEl = document.querySelector(`[data-kr-name="${key}"]`);
+        const urlEl = document.querySelector(`[data-kr-url="${key}"]`);
+        const name = nameEl ? nameEl.value.trim() : '';
+        const url = urlEl ? urlEl.value.trim() : '';
+        if (name || url) out[key] = { name: name || url, url };
+      }
+      calcKeyRedirects = out;
+      return out;
+    }
+
+    async function resetCalcBetweenSets(btn) {
+      const orig = btn.innerText;
+      btn.innerText = 'Resetting...';
+      btn.disabled = true;
+      if (calcBtLink && calcBtLink.connected) {
+        try { await calcBtLink.send('reset', { ts: Date.now() }); } catch (_) {}
+      }
+      try {
+        await fetch('/api/calc/reset', { method: 'POST' });
+        const statusEl = document.getElementById('calc-pred-status');
+        if (statusEl) statusEl.textContent = 'Cleared armed force & pending predictions.';
+        btn.innerText = 'Cleared!';
+        setTimeout(() => { btn.innerText = orig; }, 1600);
+      } catch (_) {
+        btn.innerText = 'Error';
+        setTimeout(() => { btn.innerText = orig; }, 1600);
+      } finally {
+        btn.disabled = false;
+      }
     }
 
     function updateCalcForcePreview() {
@@ -1343,6 +1468,8 @@
           if (ofEl) ofEl.value = String(data.forceOffset || 0);
           setCalcForceSource(data.forceSource || 'datetime');
           setCalcForceMode(data.forceMode || 'diff');
+          calcKeyRedirects = (data.keyRedirects && typeof data.keyRedirects === 'object') ? data.keyRedirects : {};
+          renderCalcKeyRedirects();
         }
         if (portalRes && portalRes.ok) {
           const pData = await portalRes.json();
@@ -1380,7 +1507,8 @@
       const notesShortcutName = document.getElementById('calc-notes-shortcut-name').value.trim() || 'Enigma Note';
       const forceFixed = (document.getElementById('calc-force-fixed')?.value || '6417118').trim();
       const forceOffset = Number(document.getElementById('calc-force-offset')?.value) || 0;
-      const payload = { shortcutUrl, autoOpen, notesShortcutName, forceSource: calcForceSource, forceMode: calcForceMode, forceFixed, forceOffset };
+      const keyRedirects = collectCalcKeyRedirects();
+      const payload = { shortcutUrl, autoOpen, notesShortcutName, forceSource: calcForceSource, forceMode: calcForceMode, forceFixed, forceOffset, keyRedirects };
       const orig = btn ? btn.innerText : '';
       if (btn) { btn.innerText = 'Saving...'; btn.disabled = true; }
       try {
