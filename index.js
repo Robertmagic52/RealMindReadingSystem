@@ -112,6 +112,30 @@ const summarySchema = new mongoose.Schema({
 
 const Summary = mongoose.model('Summary', summarySchema);
 
+const calcConfigSchema = new mongoose.Schema({
+  key: { type: String, unique: true, default: 'default' },
+  shortcutUrl: { type: String, default: '' },
+  autoOpen: { type: Boolean, default: true },
+  notesShortcutName: { type: String, default: 'Enigma Note' },
+  forceSource: { type: String, default: 'datetime' },
+  forceMode: { type: String, default: 'diff' },
+  forceFixed: { type: String, default: '6417118' },
+  forceOffset: { type: Number, default: 0 },
+  updatedAt: { type: Number, default: Date.now }
+});
+const CalcConfig = mongoose.model('CalcConfig', calcConfigSchema);
+
+const calcPredictionSchema = new mongoose.Schema({
+  key: { type: String, unique: true, default: 'latest' },
+  id: String,
+  type: String,
+  value: String,
+  url: String,
+  notesShortcutName: String,
+  ts: Number
+});
+const CalcPrediction = mongoose.model('CalcPrediction', calcPredictionSchema);
+
 // ==================================================
 // 0.5 SETTINGS & NTFY NOTIFICATION HELPER
 // ==================================================
@@ -844,21 +868,46 @@ async function getCalcConfig() {
   const local = readLocalCalcConfig();
   if (isDbConnected()) {
     try {
-      const doc = await Settings.findOne().lean();
+      let doc = await CalcConfig.findOne({ key: 'default' }).lean();
+      // Migrate legacy calc* fields from Settings if CalcConfig doc doesn't exist yet
+      if (!doc) {
+        const legacy = await Settings.findOne().lean();
+        if (legacy && (legacy.calcShortcutUrl || legacy.calcForceFixed || legacy.calcForceMode)) {
+          doc = await CalcConfig.findOneAndUpdate(
+            { key: 'default' },
+            {
+              $set: {
+                key: 'default',
+                shortcutUrl: legacy.calcShortcutUrl || local.shortcutUrl || '',
+                autoOpen: typeof legacy.calcAutoOpen === 'boolean' ? legacy.calcAutoOpen : (local.autoOpen !== false),
+                notesShortcutName: legacy.calcNotesShortcutName || local.notesShortcutName || 'Enigma Note',
+                forceSource: legacy.calcForceSource || local.forceSource || 'datetime',
+                forceMode: legacy.calcForceMode || local.forceMode || 'diff',
+                forceFixed: legacy.calcForceFixed || local.forceFixed || '6417118',
+                forceOffset: typeof legacy.calcForceOffset === 'number' ? legacy.calcForceOffset : (Number(local.forceOffset) || 0),
+                updatedAt: Date.now()
+              }
+            },
+            { upsert: true, new: true }
+          ).lean();
+        }
+      }
       if (doc) {
         return {
-          shortcutUrl: typeof doc.calcShortcutUrl === 'string' ? doc.calcShortcutUrl : local.shortcutUrl,
-          autoOpen: typeof doc.calcAutoOpen === 'boolean' ? doc.calcAutoOpen : local.autoOpen,
-          notesShortcutName: (typeof doc.calcNotesShortcutName === 'string' && doc.calcNotesShortcutName.trim())
-            ? doc.calcNotesShortcutName.trim()
+          shortcutUrl: typeof doc.shortcutUrl === 'string' ? doc.shortcutUrl : local.shortcutUrl,
+          autoOpen: typeof doc.autoOpen === 'boolean' ? doc.autoOpen : local.autoOpen,
+          notesShortcutName: (typeof doc.notesShortcutName === 'string' && doc.notesShortcutName.trim())
+            ? doc.notesShortcutName.trim()
             : (local.notesShortcutName || 'Enigma Note'),
-          forceSource: (doc.calcForceSource === 'fixed' || doc.calcForceSource === 'datetime') ? doc.calcForceSource : (local.forceSource || 'datetime'),
-          forceMode: (doc.calcForceMode === 'match' || doc.calcForceMode === 'diff') ? doc.calcForceMode : (local.forceMode || 'diff'),
-          forceFixed: typeof doc.calcForceFixed === 'string' && doc.calcForceFixed.trim() ? doc.calcForceFixed.trim() : (local.forceFixed || '6417118'),
-          forceOffset: typeof doc.calcForceOffset === 'number' ? doc.calcForceOffset : (Number(local.forceOffset) || 0)
+          forceSource: (doc.forceSource === 'fixed' || doc.forceSource === 'datetime') ? doc.forceSource : (local.forceSource || 'datetime'),
+          forceMode: (doc.forceMode === 'match' || doc.forceMode === 'diff') ? doc.forceMode : (local.forceMode || 'diff'),
+          forceFixed: typeof doc.forceFixed === 'string' && doc.forceFixed.trim() ? doc.forceFixed.trim() : (local.forceFixed || '6417118'),
+          forceOffset: typeof doc.forceOffset === 'number' ? doc.forceOffset : (Number(local.forceOffset) || 0)
         };
       }
-    } catch (_) {}
+    } catch (err) {
+      console.error('CalcConfig read error:', err);
+    }
   }
   return local;
 }
@@ -874,26 +923,20 @@ async function saveCalcConfig(nextCfg) {
     forceOffset: isNaN(Number(nextCfg.forceOffset)) ? 0 : Math.round(Number(nextCfg.forceOffset))
   };
   try { fs.writeFileSync(CALC_CFG_FILE, JSON.stringify(clean, null, 2)); } catch (_) {}
+  let savedToDb = false;
   if (isDbConnected()) {
     try {
-      await Settings.findOneAndUpdate(
-        {},
-        {
-          $set: {
-            calcShortcutUrl: clean.shortcutUrl,
-            calcAutoOpen: clean.autoOpen,
-            calcNotesShortcutName: clean.notesShortcutName,
-            calcForceSource: clean.forceSource,
-            calcForceMode: clean.forceMode,
-            calcForceFixed: clean.forceFixed,
-            calcForceOffset: clean.forceOffset
-          }
-        },
+      await CalcConfig.findOneAndUpdate(
+        { key: 'default' },
+        { $set: { key: 'default', ...clean, updatedAt: Date.now() } },
         { upsert: true, new: true }
       );
-    } catch (_) {}
+      savedToDb = true;
+    } catch (err) {
+      console.error('CalcConfig save error:', err);
+    }
   }
-  return clean;
+  return { ...clean, savedToDb };
 }
 
 app.get('/api/calc/config', async (req, res) => {
@@ -924,11 +967,26 @@ app.post('/api/calc/config', async (req, res) => {
   }
 });
 
-app.get('/api/calc/prediction', (req, res) => {
+app.get('/api/calc/prediction', async (req, res) => {
+  if (isDbConnected()) {
+    try {
+      const doc = await CalcPrediction.findOne({ key: 'latest' }).lean();
+      if (doc && doc.id) {
+        latestCalcPrediction = {
+          id: doc.id,
+          type: doc.type,
+          value: doc.value,
+          url: doc.url,
+          notesShortcutName: doc.notesShortcutName,
+          ts: doc.ts
+        };
+      }
+    } catch (_) {}
+  }
   res.json({ ok: true, prediction: latestCalcPrediction });
 });
 
-app.post('/api/calc/prediction', (req, res) => {
+app.post('/api/calc/prediction', async (req, res) => {
   const b = req.body || {};
   const type = String(b.type || 'safari_search').trim();
   const value = String(b.value || '').trim();
@@ -945,6 +1003,15 @@ app.post('/api/calc/prediction', (req, res) => {
     notesShortcutName,
     ts: Date.now()
   };
+  if (isDbConnected()) {
+    try {
+      await CalcPrediction.findOneAndUpdate(
+        { key: 'latest' },
+        { $set: { key: 'latest', ...latestCalcPrediction } },
+        { upsert: true, new: true }
+      );
+    } catch (_) {}
+  }
   res.json({ ok: true, prediction: latestCalcPrediction });
 });
 

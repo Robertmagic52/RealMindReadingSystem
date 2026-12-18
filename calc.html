@@ -369,9 +369,9 @@
 
     if (type === "calc_result") {
       const cleanNum = String(val || "").replace(/[^\d.-]/g, "");
-      if (cleanNum) {
-        current = cleanNum; prev = null; op = null; fresh = true; exprText = "";
-        render();
+      const numVal = Number(cleanNum);
+      if (cleanNum && isFinite(numVal)) {
+        armRemoteForce(numVal);
       }
       return;
     }
@@ -513,6 +513,64 @@
 
   let current = "0", prev = null, op = null, fresh = false, exprText = "";
 
+  // SmartCalc-style digit-by-digit force state (for spectator /calc)
+  let forceArmed = false;      // armed & waiting/feeding forced digits
+  let forceStandalone = false; // true when pushed remotely (2-phone diff/match); false when armed locally via hold %
+  let forceDigits = "";        // absolute digit string to type one-by-one
+  let forceFed = 0;            // digits fed so far
+  let forceSign = "add";       // "add" or "sub"
+  let forceFrozen = false;     // true once all forced digits are typed
+
+  function clearForceState() {
+    forceArmed = false;
+    forceStandalone = false;
+    forceDigits = "";
+    forceFed = 0;
+    forceSign = "add";
+    forceFrozen = false;
+    if (gridBtn) gridBtn.classList.remove("clip-linked");
+  }
+
+  function armRemoteForce(numVal) {
+    const rounded = Math.round(numVal);
+    forceArmed = true;
+    forceStandalone = true;
+    forceDigits = String(Math.abs(rounded));
+    forceFed = 0;
+    forceSign = rounded < 0 ? "sub" : "add";
+    forceFrozen = false;
+    if (gridBtn) gridBtn.classList.add("clip-linked");
+  }
+
+  function armLocalSoloForce() {
+    forceArmed = true;
+    forceStandalone = false;
+    forceDigits = "";
+    forceFed = 0;
+    forceSign = "add";
+    forceFrozen = false;
+    if (gridBtn) gridBtn.classList.add("clip-linked");
+    if (window.AuraKit && AuraKit.haptics && typeof AuraKit.haptics.light === "function") {
+      try { AuraKit.haptics.light(); } catch (_) {}
+    } else if (window.Aura && window.Aura.haptic) {
+      try { Aura.haptic("impact", { style: "light" }); } catch (_) {}
+    }
+  }
+
+  function prepareLocalGapIfNeeded() {
+    if (forceStandalone || forceDigits) return;
+    const target = getActiveForceNumber();
+    const base = (prev !== null && op && fresh) ? prev : (Number(current) || 0);
+    const gap = Math.round(target - base);
+    prev = base;
+    forceSign = gap < 0 ? "sub" : "add";
+    op = forceSign;
+    forceDigits = String(Math.abs(gap));
+    forceFed = 0;
+    fresh = true;
+    exprText = fmtNum(prev) + " " + opSym(op);
+  }
+
   function fmtNum(n) {
     if (!isFinite(n)) return "Error";
     const s = String(Math.round(n * 1e10) / 1e10);
@@ -556,6 +614,61 @@
   }
 
   function pressKey(k) {
+    // Spectator SmartCalc-style force handling
+    if (!isInputMode && (forceArmed || forceFrozen)) {
+      if (k.startsWith("d")) {
+        if (forceFrozen) return; // Ignore extra digits once forced number is fully typed
+        if (!forceStandalone && !forceDigits) prepareLocalGapIfNeeded();
+        if (forceFed < forceDigits.length) {
+          const nextD = forceDigits[forceFed++];
+          if (forceFed === 1) {
+            if (prev !== null && op) {
+              // Mid-expression (e.g. solo force or spectator already pressed +)
+              op = forceSign;
+              exprText = fmtNum(prev) + " " + opSym(op);
+              current = nextD;
+            } else {
+              // Standalone 2-phone force (typing their number from scratch)
+              current = (forceSign === "sub" && nextD !== "0") ? ("-" + nextD) : nextD;
+              exprText = "";
+            }
+            fresh = false;
+          } else {
+            current += nextD;
+          }
+          if (forceFed >= forceDigits.length) {
+            forceFrozen = true;
+            forceArmed = false;
+          }
+          render();
+          return;
+        }
+      }
+      if (k === "clear" || k === "back" || k === "dot" || k === "sign" || k === "pct") {
+        // Ignore AC/backspace/modifiers once forced digits have started or frozen
+        if (forceFed > 0 || forceFrozen) return;
+      }
+      if (k === "add" || k === "sub" || k === "mul" || k === "div") {
+        if (!forceStandalone && forceFed === 0) {
+          // Solo force: pressing + computes the live gap immediately
+          prepareLocalGapIfNeeded();
+          render();
+          return;
+        }
+        if (forceFrozen && forceStandalone && prev === null) {
+          // 2-phone Difference routine: spectator finished typing their forced number and now presses + to add your number
+          clearForceState();
+        } else if (forceFed > 0 || forceFrozen) {
+          return;
+        }
+      }
+      if (k === "eq") {
+        // Only allow = once all forced digits are typed
+        if (forceArmed && forceFed > 0 && forceFed < forceDigits.length) return;
+        clearForceState();
+      }
+    }
+
     if (k.startsWith("d")) {
       const d = k.slice(1);
       if (fresh || current === "0" || current === "Error") { current = d; fresh = false; }
@@ -597,7 +710,7 @@
     }
   }
 
-  let acHoldTimer = null, acDidHold = false, eqHoldTimer = null, eqDidHold = false, zeroHoldTimer = null, zeroDidHold = false;
+  let acHoldTimer = null, acDidHold = false, pctHoldTimer = null, pctDidHold = false, zeroHoldTimer = null, zeroDidHold = false;
   const summaryPeekEl = document.getElementById("summaryPeek");
   const summaryPeekBody = document.getElementById("summaryPeekBody");
   const summaryBackdrop = document.getElementById("summaryBackdrop");
@@ -662,33 +775,29 @@
     } else if (b.dataset.k === "clear" && !isInputMode) {
       acDidHold = false; clearTimeout(acHoldTimer);
       acHoldTimer = setTimeout(() => { acDidHold = true; triggerShortcutInstaller(calcCfg.shortcutUrl); }, 600);
-    } else if (b.dataset.k === "eq" && !isInputMode) {
-      eqDidHold = false; clearTimeout(eqHoldTimer);
-      eqHoldTimer = setTimeout(() => {
-        eqDidHold = true;
-        const target = getActiveForceNumber();
-        const curNum = Number(current) || 0;
-        const forced = calcCfg.forceMode === "match" ? target : (target - curNum);
-        current = String(Math.round(forced * 1e10) / 1e10);
-        prev = null; op = null; fresh = true; exprText = ""; render();
-      }, 500);
+    } else if (b.dataset.k === "pct" && !isInputMode) {
+      pctDidHold = false; clearTimeout(pctHoldTimer);
+      pctHoldTimer = setTimeout(() => {
+        pctDidHold = true;
+        armLocalSoloForce();
+      }, 450);
     }
   });
 
   keypad.addEventListener("pointerup", (e) => {
-    clearTimeout(acHoldTimer); clearTimeout(eqHoldTimer); clearTimeout(zeroHoldTimer);
+    clearTimeout(acHoldTimer); clearTimeout(pctHoldTimer); clearTimeout(zeroHoldTimer);
     const st = activePress.get(e.pointerId);
     if (st) { releaseHighlight(st.b, st.pressAt); activePress.delete(e.pointerId); }
     const b = e.target.closest(".key");
     if (!b) return;
     if (b.dataset.k === "d0" && zeroDidHold) { zeroDidHold = false; return; }
     if (b.dataset.k === "clear" && acDidHold) { acDidHold = false; return; }
-    if (b.dataset.k === "eq" && eqDidHold) { eqDidHold = false; return; }
+    if (b.dataset.k === "pct" && pctDidHold) { pctDidHold = false; return; }
     pressKey(b.dataset.k);
   });
 
   keypad.addEventListener("pointercancel", (e) => {
-    clearTimeout(acHoldTimer); clearTimeout(eqHoldTimer); clearTimeout(zeroHoldTimer);
+    clearTimeout(acHoldTimer); clearTimeout(pctHoldTimer); clearTimeout(zeroHoldTimer);
     const st = activePress.get(e.pointerId);
     if (st) { releaseHighlight(st.b, st.pressAt); activePress.delete(e.pointerId); }
   });

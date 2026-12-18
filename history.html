@@ -134,20 +134,20 @@
             <span id="calc-force-live-preview" class="text-xs font-mono text-amber-400"></span>
           </div>
           <div class="flex flex-wrap gap-2">
-            <button type="button" id="fsrc-datetime" onclick="setCalcForceSource('datetime')" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white">Date + Time</button>
-            <button type="button" id="fsrc-fixed" onclick="setCalcForceSource('fixed')" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-white/5 text-slate-300">Fixed Number</button>
+            <button type="button" id="fsrc-datetime" onclick="setCalcForceSource('datetime', true)" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white">Date + Time</button>
+            <button type="button" id="fsrc-fixed" onclick="setCalcForceSource('fixed', true)" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-white/5 text-slate-300">Fixed Number</button>
             <span class="w-px bg-white/10 mx-1"></span>
-            <button type="button" id="fmode-diff" onclick="setCalcForceMode('diff')" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white">Difference (Force − Total)</button>
-            <button type="button" id="fmode-match" onclick="setCalcForceMode('match')" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-white/5 text-slate-300">Match (Exact Force)</button>
+            <button type="button" id="fmode-diff" onclick="setCalcForceMode('diff', true)" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white">Difference (Force − Total)</button>
+            <button type="button" id="fmode-match" onclick="setCalcForceMode('match', true)" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-white/5 text-slate-300">Match (Exact Force)</button>
           </div>
           <div class="grid grid-cols-2 gap-2">
             <div>
               <label class="text-[11px] text-slate-400 block mb-1">Fixed Force Number</label>
-              <input type="text" id="calc-force-fixed" placeholder="6417118" oninput="updateCalcForcePreview()" class="w-full bg-black/50 border border-white/10 rounded-lg px-3 py-2 text-sm text-slate-200">
+              <input type="text" id="calc-force-fixed" placeholder="6417118" oninput="updateCalcForcePreview()" onchange="saveCalcClipConfig(document.getElementById('btn-save-calc-cfg'))" class="w-full bg-black/50 border border-white/10 rounded-lg px-3 py-2 text-sm text-slate-200">
             </div>
             <div>
               <label class="text-[11px] text-slate-400 block mb-1">Time Offset (min)</label>
-              <input type="number" id="calc-force-offset" placeholder="0" oninput="updateCalcForcePreview()" class="w-full bg-black/50 border border-white/10 rounded-lg px-3 py-2 text-sm text-slate-200">
+              <input type="number" id="calc-force-offset" placeholder="0" oninput="updateCalcForcePreview()" onchange="saveCalcClipConfig(document.getElementById('btn-save-calc-cfg'))" class="w-full bg-black/50 border border-white/10 rounded-lg px-3 py-2 text-sm text-slate-200">
             </div>
           </div>
           <div>
@@ -1035,22 +1035,24 @@
     let calcForceMode = 'diff';
     let calcBtLink = null;
 
-    function setCalcForceSource(src) {
+    function setCalcForceSource(src, shouldSave) {
       calcForceSource = src === 'fixed' ? 'fixed' : 'datetime';
       const dtBtn = document.getElementById('fsrc-datetime');
       const fxBtn = document.getElementById('fsrc-fixed');
       if (dtBtn) dtBtn.className = calcForceSource === 'datetime' ? 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white' : 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-white/5 text-slate-300';
       if (fxBtn) fxBtn.className = calcForceSource === 'fixed' ? 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white' : 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-white/5 text-slate-300';
       updateCalcForcePreview();
+      if (shouldSave) saveCalcClipConfig(document.getElementById('btn-save-calc-cfg'));
     }
 
-    function setCalcForceMode(mode) {
+    function setCalcForceMode(mode, shouldSave) {
       calcForceMode = mode === 'match' ? 'match' : 'diff';
       const dfBtn = document.getElementById('fmode-diff');
       const mtBtn = document.getElementById('fmode-match');
       if (dfBtn) dfBtn.className = calcForceMode === 'diff' ? 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white' : 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-white/5 text-slate-300';
       if (mtBtn) mtBtn.className = calcForceMode === 'match' ? 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white' : 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-white/5 text-slate-300';
       updateCalcForcePreview();
+      if (shouldSave) saveCalcClipConfig(document.getElementById('btn-save-calc-cfg'));
     }
 
     function computeCurrentForceTarget() {
@@ -1180,10 +1182,10 @@
                 ? 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white'
                 : 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10';
               b.textContent = item.title || item.url;
-              b.onclick = () => {
+              b.onclick = async () => {
                 const scEl = document.getElementById('calc-shortcut-url');
                 if (scEl) scEl.value = item.url;
-                saveCalcClipConfig(document.getElementById('btn-save-calc-cfg'));
+                await saveCalcClipConfig(document.getElementById('btn-save-calc-cfg'));
                 loadCalcClipData();
               };
               box.appendChild(b);
