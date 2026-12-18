@@ -17,14 +17,12 @@
   <div class="max-w-4xl mx-auto px-6 pb-12 safe-top">
     
     <!-- Main Top Navigation -->
-    <nav class="flex items-center gap-2 mb-10 border-b border-white/10 pb-4 flex-wrap">
-      <button id="nav-data-btn" onclick="switchMainView('data')" class="px-4 py-2 text-sm font-semibold rounded-lg transition bg-white/10 text-white">AI Summaries</button>
-      <button id="nav-portal-btn" onclick="switchMainView('portal')" class="px-4 py-2 text-sm font-semibold rounded-lg transition text-slate-400 hover:text-white hover:bg-white/5">Portal Controller</button>
-      <button id="nav-calc-btn" onclick="switchMainView('calc')" class="px-4 py-2 text-sm font-semibold rounded-lg transition text-slate-400 hover:text-white hover:bg-white/5">Calc Clip</button>
-      <button id="nav-notes-btn" onclick="openFakeNotesInput()" class="px-4 py-2 text-sm font-semibold rounded-lg transition text-amber-300 hover:text-amber-200 hover:bg-amber-500/10">Fake Notes</button>
-      <button id="nav-calc-input-btn" onclick="window.location.href='/calc?input=1'" class="px-4 py-2 text-sm font-semibold rounded-lg transition text-orange-300 hover:text-orange-200 hover:bg-orange-500/10">Fake Calc</button>
-      <button id="nav-dialer-btn" onclick="window.location.href='/dialer'" class="px-4 py-2 text-sm font-semibold rounded-lg transition text-emerald-300 hover:text-emerald-200 hover:bg-emerald-500/10">Dialer</button>
-      <button id="nav-settings-btn" onclick="switchMainView('settings')" class="px-4 py-2 text-sm font-semibold rounded-lg transition text-slate-400 hover:text-white hover:bg-white/5">Settings</button>
+    <nav class="flex items-center gap-1.5 mb-8 p-1.5 rounded-2xl bg-white/[0.03] border border-white/10 overflow-x-auto">
+      <button id="nav-data-btn" onclick="switchMainView('data')" class="px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-xl transition whitespace-nowrap bg-white/12 text-white">AI Summaries</button>
+      <button id="nav-portal-btn" onclick="switchMainView('portal')" class="px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-xl transition whitespace-nowrap text-slate-400 hover:text-white hover:bg-white/5">Portal</button>
+      <button id="nav-perform-btn" onclick="switchMainView('perform')" class="px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-xl transition whitespace-nowrap text-emerald-400 hover:text-emerald-300 hover:bg-emerald-500/10">Perform</button>
+      <button id="nav-calc-btn" onclick="switchMainView('calc')" class="px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-xl transition whitespace-nowrap text-slate-400 hover:text-white hover:bg-white/5">Calc Clip</button>
+      <button id="nav-settings-btn" onclick="switchMainView('settings')" class="px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-xl transition whitespace-nowrap text-slate-400 hover:text-white hover:bg-white/5">Settings</button>
     </nav>
 
     <!-- ========================================== -->
@@ -57,33 +55,96 @@
     <!-- VIEW 2: PORTAL CONTROLLER                  -->
     <!-- ========================================== -->
     <div id="view-portal" class="hidden">
-      <header class="mb-8">
-        <h1 class="text-xl font-semibold tracking-tight text-white">Portal Controller</h1>
-        <p class="text-xs text-slate-400 mt-1">Configure your active magic links and decoy redirect.</p>
+      <header class="mb-6 flex items-center justify-between gap-3 flex-wrap">
+        <div>
+          <h1 class="text-xl font-semibold tracking-tight text-white">Portal Controller</h1>
+          <p class="text-xs text-slate-400 mt-1">Organize redirect links into named sections, tabs, and rows of 1–4.</p>
+        </div>
+        <a href="/" target="_blank" class="px-3.5 py-2 text-xs font-semibold rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 transition">Open Portal ↗</a>
       </header>
 
-      <div class="space-y-6 max-w-lg">
-        <!-- Master Redirect -->
-        <div>
-          <label class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2 block">Master Decoy Redirect</label>
-          <div class="bg-black/30 border border-white/10 rounded-xl p-4">
-            <label class="text-[11px] text-slate-500 block mb-1">URL when spectator clicks off or taps back</label>
-            <input type="text" id="masterRedirect" class="w-full bg-black/50 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-slate-200 focus:outline-none focus:border-indigo-500/50 transition">
+      <div class="space-y-6 max-w-2xl">
+        <!-- Row Layout & Decoy Redirect -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="bg-white/[0.03] border border-white/10 rounded-2xl p-4">
+            <label class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block mb-2.5">Links Per Row</label>
+            <div class="grid grid-cols-4 gap-2">
+              <button type="button" id="pcol-1" onclick="setPortalColumns(1)" class="py-2 text-xs font-bold rounded-xl border border-white/10 bg-white/5 text-slate-300 transition">1</button>
+              <button type="button" id="pcol-2" onclick="setPortalColumns(2)" class="py-2 text-xs font-bold rounded-xl border border-indigo-500/50 bg-indigo-600 text-white transition">2</button>
+              <button type="button" id="pcol-3" onclick="setPortalColumns(3)" class="py-2 text-xs font-bold rounded-xl border border-white/10 bg-white/5 text-slate-300 transition">3</button>
+              <button type="button" id="pcol-4" onclick="setPortalColumns(4)" class="py-2 text-xs font-bold rounded-xl border border-white/10 bg-white/5 text-slate-300 transition">4</button>
+            </div>
+          </div>
+
+          <div class="bg-white/[0.03] border border-white/10 rounded-2xl p-4">
+            <label class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block mb-2">Master Decoy Redirect</label>
+            <input type="text" id="masterRedirect" placeholder="https://..." class="w-full bg-black/50 border border-white/10 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500/50 transition">
           </div>
         </div>
 
-        <!-- Portal Buttons -->
-        <div>
-          <label class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2 block">Portal Buttons</label>
+        <!-- Section Headers (also become top tabs on Portal) -->
+        <div class="bg-white/[0.03] border border-white/10 rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <label class="text-xs font-semibold text-slate-300 uppercase tracking-wider block">Section Headers & Tabs</label>
+              <p class="text-[11px] text-slate-500 mt-0.5">Group links under named headers (e.g. App Clips, Shortcuts). Each header gets its own top tab.</p>
+            </div>
+            <button type="button" onclick="addPortalHeader()" class="shrink-0 px-3 py-1.5 text-xs font-semibold rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/30 text-indigo-300 transition">+ Add Header</button>
+          </div>
+          <div id="portal-headers-list" class="space-y-2"></div>
+        </div>
+
+        <!-- Portal Links -->
+        <div class="space-y-3">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Portal Links</label>
+            <span class="text-[11px] text-slate-500">Uncheck "Main" to hide a link from the default Main tab</span>
+          </div>
           <div id="portal-links-list" class="space-y-3"></div>
           
-          <button onclick="addPortalLink()" class="w-full mt-3 bg-black/30 hover:bg-black/50 border border-dashed border-white/20 text-indigo-400 hover:text-indigo-300 text-sm font-semibold rounded-xl py-3.5 transition">
-            + Add Button
+          <button type="button" onclick="addPortalLink()" class="w-full bg-white/[0.02] hover:bg-white/[0.05] border border-dashed border-white/20 text-indigo-400 hover:text-indigo-300 text-sm font-semibold rounded-2xl py-3.5 transition">
+            + Add Link
           </button>
         </div>
 
-        <button id="btn-save-portal" onclick="savePortalData(this)" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl py-4 shadow-lg shadow-indigo-900/20 transition active:scale-[0.98]">
+        <button id="btn-save-portal" onclick="savePortalData(this)" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-2xl py-4 shadow-lg shadow-indigo-900/20 transition active:scale-[0.98]">
           Save All Changes
+        </button>
+      </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- VIEW 2.25: PERFORM TOOLS                   -->
+    <!-- ========================================== -->
+    <div id="view-perform" class="hidden">
+      <header class="mb-6">
+        <h1 class="text-xl font-semibold tracking-tight text-white">Perform</h1>
+        <p class="text-xs text-slate-400 mt-1">Launch your covert peek and input tools. Swipe down with two fingers in any mode to return here.</p>
+      </header>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-2xl">
+        <button type="button" onclick="window.location.href='/dialer'" class="text-left bg-white/[0.03] hover:bg-white/[0.07] border border-white/10 rounded-2xl p-5 transition active:scale-[0.98]">
+          <div class="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center mb-3">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M19.2 16.5c-.9-.7-1.9-1.3-2.9-1.8-.7-.3-1.4-.2-1.9.3l-.9.9c-.3.3-.8.4-1.2.2-1.5-.8-3.2-2.5-4-4-.2-.4-.1-.9.2-1.2l.9-.9c.5-.5.6-1.2.3-1.9-.5-1-1.1-2-1.8-2.9-.5-.7-1.5-.8-2.2-.2l-1 1c-.9.8-1.2 2-1 3.1 1 4.5 5.4 8.9 9.9 9.9 1.1.2 2.3-.1 3.1-1l1-1c.6-.7.5-1.7-.2-2.2z"/></svg>
+          </div>
+          <div class="text-sm font-semibold text-white">Phone Dialer</div>
+          <div class="text-xs text-slate-400 mt-1">Sequential phone-number dot · Hold 0 for AI summary</div>
+        </button>
+
+        <button type="button" onclick="openFakeNotesInput()" class="text-left bg-white/[0.03] hover:bg-white/[0.07] border border-white/10 rounded-2xl p-5 transition active:scale-[0.98]">
+          <div class="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-300 flex items-center justify-center mb-3">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+          </div>
+          <div class="text-sm font-semibold text-white">Fake Notes</div>
+          <div class="text-xs text-slate-400 mt-1">Prediction input · Lloyd Barnes typo · Hold ••• for summary</div>
+        </button>
+
+        <button type="button" onclick="window.location.href='/calc?input=1'" class="text-left bg-white/[0.03] hover:bg-white/[0.07] border border-white/10 rounded-2xl p-5 transition active:scale-[0.98]">
+          <div class="w-10 h-10 rounded-xl bg-orange-500/15 text-orange-400 flex items-center justify-center mb-3">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="3"/><line x1="8" y1="6" x2="16" y2="6"/><circle cx="8.5" cy="11.5" r="1"/><circle cx="12" cy="11.5" r="1"/><circle cx="15.5" cy="11.5" r="1"/><circle cx="8.5" cy="15.5" r="1"/><circle cx="12" cy="15.5" r="1"/><circle cx="15.5" cy="15.5" r="1"/></svg>
+          </div>
+          <div class="text-sm font-semibold text-white">Fake Calc</div>
+          <div class="text-xs text-slate-400 mt-1">2-phone force input · Hold 0 for AI summary</div>
         </button>
       </div>
     </div>
@@ -507,16 +568,24 @@
       const views = [
         { key: 'data', btn: 'nav-data-btn', el: 'view-data' },
         { key: 'portal', btn: 'nav-portal-btn', el: 'view-portal' },
+        { key: 'perform', btn: 'nav-perform-btn', el: 'view-perform' },
         { key: 'calc', btn: 'nav-calc-btn', el: 'view-calc' },
         { key: 'settings', btn: 'nav-settings-btn', el: 'view-settings' }
       ];
 
-      const activeCls = "px-4 py-2 text-sm font-semibold rounded-lg transition bg-white/10 text-white";
-      const inactiveCls = "px-4 py-2 text-sm font-semibold rounded-lg transition text-slate-400 hover:text-white hover:bg-white/5";
+      const activeCls = "px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-xl transition whitespace-nowrap bg-white/12 text-white";
+      const inactiveCls = "px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-xl transition whitespace-nowrap text-slate-400 hover:text-white hover:bg-white/5";
+      const perfActiveCls = "px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-xl transition whitespace-nowrap bg-emerald-500/20 text-emerald-300";
+      const perfInactiveCls = "px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-xl transition whitespace-nowrap text-emerald-400 hover:text-emerald-300 hover:bg-emerald-500/10";
 
       views.forEach(v => {
         const isTarget = v.key === view;
-        document.getElementById(v.btn).className = isTarget ? activeCls : inactiveCls;
+        const btnEl = document.getElementById(v.btn);
+        if (btnEl) {
+          btnEl.className = v.key === 'perform'
+            ? (isTarget ? perfActiveCls : perfInactiveCls)
+            : (isTarget ? activeCls : inactiveCls);
+        }
         document.getElementById(v.el).classList.toggle('hidden', !isTarget);
       });
 
@@ -763,16 +832,102 @@
     }
 
     // --- PORTAL CONTROLLER LOGIC ---
+    let portalColumns = 2;
+    let portalHeaders = [];
+
+    function setPortalColumns(cols) {
+      portalColumns = Math.min(4, Math.max(1, Number(cols) || 2));
+      [1, 2, 3, 4].forEach(n => {
+        const b = document.getElementById('pcol-' + n);
+        if (!b) return;
+        b.className = n === portalColumns
+          ? 'py-2 text-xs font-bold rounded-xl border border-indigo-500/50 bg-indigo-600 text-white transition'
+          : 'py-2 text-xs font-bold rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 text-slate-300 transition';
+      });
+    }
+
     async function loadPortalData() {
       try {
         const res = await fetch('/api/portal?t=' + Date.now());
         const data = await res.json();
         document.getElementById('masterRedirect').value = data.masterRedirect || '';
-        portalLinks = data.links || [];
+        setPortalColumns(data.columns || 2);
+        portalHeaders = Array.isArray(data.headers) ? data.headers : [];
+        portalLinks = Array.isArray(data.links) ? data.links.map(l => ({
+          id: l.id || String(Date.now()).slice(-4),
+          title: l.title || '',
+          url: l.url || '',
+          headerId: l.headerId || '',
+          showInMain: l.showInMain !== false
+        })) : [];
+        renderPortalHeaders();
         renderPortal();
       } catch (err) {
         console.error('Failed to load portal data:', err);
       }
+    }
+
+    function syncPortalHeaders() {
+      const rows = document.querySelectorAll('.portal-header-row');
+      rows.forEach((row, i) => {
+        if (portalHeaders[i]) {
+          portalHeaders[i].name = row.querySelector('.header-name-input').value.trim();
+        }
+      });
+    }
+
+    function renderPortalHeaders() {
+      const list = document.getElementById('portal-headers-list');
+      if (!list) return;
+      list.innerHTML = '';
+      if (!portalHeaders.length) {
+        list.innerHTML = '<div class="text-xs text-slate-500 py-2">No section headers yet. Add headers like "App Clips" or "Shortcuts" to group links and create top tabs.</div>';
+        return;
+      }
+      portalHeaders.forEach((h, idx) => {
+        const isFirst = idx === 0;
+        const isLast = idx === portalHeaders.length - 1;
+        const row = document.createElement('div');
+        row.className = 'portal-header-row flex items-center gap-2';
+        row.innerHTML = `
+          <input type="text" class="header-name-input flex-1 bg-black/50 border border-white/10 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500/50 transition" placeholder="Header name (e.g. App Clips)" value="${escapeHtml(h.name)}" oninput="syncPortalHeaders(); renderPortal();" />
+          <button type="button" onclick="movePortalHeader(${idx}, -1)" ${isFirst ? 'disabled' : ''} class="px-2.5 py-2 text-xs font-bold rounded-lg transition ${isFirst ? 'text-slate-700 bg-white/[0.02] cursor-not-allowed' : 'text-slate-300 bg-white/5 hover:bg-white/10'}">↑</button>
+          <button type="button" onclick="movePortalHeader(${idx}, 1)" ${isLast ? 'disabled' : ''} class="px-2.5 py-2 text-xs font-bold rounded-lg transition ${isLast ? 'text-slate-700 bg-white/[0.02] cursor-not-allowed' : 'text-slate-300 bg-white/5 hover:bg-white/10'}">↓</button>
+          <button type="button" onclick="removePortalHeader(${idx})" class="px-2.5 py-2 text-xs font-semibold rounded-lg text-red-400 bg-red-500/10 hover:bg-red-500/20 transition">✕</button>
+        `;
+        list.appendChild(row);
+      });
+    }
+
+    function addPortalHeader() {
+      syncPortalHeaders();
+      syncPortalInputs();
+      portalHeaders.push({ id: 'hdr_' + Date.now().toString(36).slice(-5), name: 'New Section' });
+      renderPortalHeaders();
+      renderPortal();
+    }
+
+    function movePortalHeader(idx, dir) {
+      syncPortalHeaders();
+      syncPortalInputs();
+      const target = idx + dir;
+      if (target < 0 || target >= portalHeaders.length) return;
+      const tmp = portalHeaders[idx];
+      portalHeaders[idx] = portalHeaders[target];
+      portalHeaders[target] = tmp;
+      renderPortalHeaders();
+      renderPortal();
+    }
+
+    function removePortalHeader(idx) {
+      syncPortalHeaders();
+      syncPortalInputs();
+      const removed = portalHeaders.splice(idx, 1)[0];
+      if (removed) {
+        portalLinks.forEach(l => { if (l.headerId === removed.id) l.headerId = ''; });
+      }
+      renderPortalHeaders();
+      renderPortal();
     }
 
     function renderPortal() {
@@ -781,26 +936,39 @@
       portalLinks.forEach((item, index) => {
         const isFirst = index === 0;
         const isLast = index === portalLinks.length - 1;
+        const headerOpts = ['<option value="">General (No Header)</option>']
+          .concat(portalHeaders.map(h => `<option value="${escapeHtml(h.id)}" ${item.headerId === h.id ? 'selected' : ''}>${escapeHtml(h.name || 'Untitled')}</option>`))
+          .join('');
         const div = document.createElement('div');
-        div.className = 'bg-black/30 border border-white/10 rounded-xl p-4 portal-card';
+        div.className = 'bg-white/[0.03] border border-white/10 rounded-2xl p-4 portal-card';
         div.innerHTML = `
-          <div class="flex items-center justify-between mb-3">
-            <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wide">Button #${index + 1}</div>
+          <div class="flex items-center justify-between gap-2 mb-3 flex-wrap">
+            <div class="flex items-center gap-3">
+              <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wide">Link #${index + 1}</div>
+              <label class="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-300 bg-black/40 border border-white/10 rounded-lg px-2.5 py-1 cursor-pointer select-none">
+                <input type="checkbox" class="link-show-main accent-indigo-500" ${item.showInMain !== false ? 'checked' : ''} />
+                <span>Show in Main</span>
+              </label>
+            </div>
             <div class="flex items-center gap-1.5">
-              <button onclick="movePortalLink(${index}, -1)" ${isFirst ? 'disabled' : ''} class="text-xs font-bold px-2.5 py-1 rounded transition ${isFirst ? 'text-slate-700 bg-white/[0.02] cursor-not-allowed' : 'text-slate-300 bg-white/5 hover:bg-white/10 active:scale-95'}" title="Move Up">↑</button>
-              <button onclick="movePortalLink(${index}, 1)" ${isLast ? 'disabled' : ''} class="text-xs font-bold px-2.5 py-1 rounded transition ${isLast ? 'text-slate-700 bg-white/[0.02] cursor-not-allowed' : 'text-slate-300 bg-white/5 hover:bg-white/10 active:scale-95'}" title="Move Down">↓</button>
-              <button onclick="removePortalLink(${index})" class="text-[10px] font-semibold text-red-400 hover:text-red-300 bg-red-500/10 hover:bg-red-500/20 px-2.5 py-1 rounded transition ml-1">Delete</button>
+              <button type="button" onclick="movePortalLink(${index}, -1)" ${isFirst ? 'disabled' : ''} class="text-xs font-bold px-2.5 py-1 rounded-lg transition ${isFirst ? 'text-slate-700 bg-white/[0.02] cursor-not-allowed' : 'text-slate-300 bg-white/5 hover:bg-white/10 active:scale-95'}" title="Move Up">↑</button>
+              <button type="button" onclick="movePortalLink(${index}, 1)" ${isLast ? 'disabled' : ''} class="text-xs font-bold px-2.5 py-1 rounded-lg transition ${isLast ? 'text-slate-700 bg-white/[0.02] cursor-not-allowed' : 'text-slate-300 bg-white/5 hover:bg-white/10 active:scale-95'}" title="Move Down">↓</button>
+              <button type="button" onclick="removePortalLink(${index})" class="text-[10px] font-semibold text-red-400 hover:text-red-300 bg-red-500/10 hover:bg-red-500/20 px-2.5 py-1 rounded-lg transition ml-1">Delete</button>
             </div>
           </div>
-          <div class="space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label class="text-[11px] text-slate-500 block mb-1">Title</label>
-              <input type="text" class="link-title w-full bg-black/50 border border-white/10 rounded-lg px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500/50 transition" value="${escapeHtml(item.title)}" />
+              <input type="text" class="link-title w-full bg-black/50 border border-white/10 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500/50 transition" value="${escapeHtml(item.title)}" />
             </div>
             <div>
-              <label class="text-[11px] text-slate-500 block mb-1">Target URL</label>
-              <input type="text" class="link-url w-full bg-black/50 border border-white/10 rounded-lg px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500/50 transition" value="${escapeHtml(item.url)}" />
+              <label class="text-[11px] text-slate-500 block mb-1">Section Header</label>
+              <select class="link-header w-full bg-black/50 border border-white/10 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500/50 transition">${headerOpts}</select>
             </div>
+          </div>
+          <div class="mt-3">
+            <label class="text-[11px] text-slate-500 block mb-1">Target URL</label>
+            <input type="text" class="link-url w-full bg-black/50 border border-white/10 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500/50 transition" value="${escapeHtml(item.url)}" />
           </div>
         `;
         container.appendChild(div);
@@ -813,11 +981,16 @@
         if (portalLinks[i]) {
           portalLinks[i].title = card.querySelector('.link-title').value;
           portalLinks[i].url = card.querySelector('.link-url').value;
+          const hdrSel = card.querySelector('.link-header');
+          portalLinks[i].headerId = hdrSel ? hdrSel.value : '';
+          const smCb = card.querySelector('.link-show-main');
+          portalLinks[i].showInMain = smCb ? smCb.checked : true;
         }
       });
     }
 
     function movePortalLink(index, direction) {
+      syncPortalHeaders();
       syncPortalInputs();
       const targetIndex = index + direction;
       if (targetIndex < 0 || targetIndex >= portalLinks.length) return;
@@ -830,21 +1003,26 @@
     }
 
     function addPortalLink() {
+      syncPortalHeaders();
       syncPortalInputs();
-      portalLinks.push({ id: String(Date.now()).slice(-4), title: 'New Link', url: 'https://' });
+      portalLinks.push({ id: String(Date.now()).slice(-4), title: 'New Link', url: 'https://', headerId: '', showInMain: true });
       renderPortal();
     }
 
     function removePortalLink(index) {
+      syncPortalHeaders();
       syncPortalInputs();
       portalLinks.splice(index, 1);
       renderPortal();
     }
 
     async function savePortalData(btn) {
+      syncPortalHeaders();
       syncPortalInputs();
       const payload = {
         masterRedirect: document.getElementById('masterRedirect').value.trim(),
+        columns: portalColumns,
+        headers: portalHeaders.filter(h => h.name && h.name.trim()),
         links: portalLinks
       };
 

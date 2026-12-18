@@ -42,7 +42,15 @@ const isDbConnected = () => mongoose.connection.readyState === 1;
 
 const portalSchema = new mongoose.Schema({
   masterRedirect: String,
-  links: [{ id: String, title: String, url: String }]
+  columns: { type: Number, default: 2 },
+  headers: [{ id: String, name: String }],
+  links: [{
+    id: String,
+    title: String,
+    url: String,
+    headerId: { type: String, default: '' },
+    showInMain: { type: Boolean, default: true }
+  }]
 });
 const Portal = mongoose.model('Portal', portalSchema);
 
@@ -644,19 +652,61 @@ app.post('/api/clear-data', async (req, res) => {
 // ==================================================
 // 4. MAGIC LINKS PORTAL ROUTES (DATABASE BACKED)
 // ==================================================
+const PORTAL_FILE = path.join(__dirname, 'data.json');
+
+function normalizePortalPayload(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const colsNum = Number(src.columns);
+  const columns = (colsNum >= 1 && colsNum <= 4) ? Math.round(colsNum) : 2;
+  const headers = Array.isArray(src.headers)
+    ? src.headers
+        .filter(h => h && typeof h === 'object' && String(h.name || '').trim())
+        .map(h => ({ id: String(h.id || ('hdr_' + Math.random().toString(36).slice(2, 7))), name: String(h.name).trim() }))
+    : [];
+  const validHeaderIds = new Set(headers.map(h => h.id));
+  const links = Array.isArray(src.links)
+    ? src.links.map((l, idx) => ({
+        id: String((l && l.id) || (idx + 1)),
+        title: String((l && l.title) || '').trim() || 'Untitled',
+        url: String((l && l.url) || '').trim(),
+        headerId: (l && l.headerId && validHeaderIds.has(String(l.headerId))) ? String(l.headerId) : '',
+        showInMain: l && l.showInMain === false ? false : true
+      }))
+    : [];
+  return {
+    masterRedirect: String(src.masterRedirect || 'https://gooqlc.com/111z').trim() || 'https://gooqlc.com/111z',
+    columns,
+    headers,
+    links
+  };
+}
+
+function getLocalPortalData() {
+  try {
+    if (fs.existsSync(PORTAL_FILE)) {
+      return normalizePortalPayload(JSON.parse(fs.readFileSync(PORTAL_FILE, 'utf8')));
+    }
+  } catch (_) {}
+  return normalizePortalPayload({
+    masterRedirect: 'https://gooqlc.com/111z',
+    columns: 2,
+    headers: [],
+    links: [
+      { id: '1', title: 'Google', url: 'https://google.com', headerId: '', showInMain: true },
+      { id: '2', title: 'Predict and Peek', url: 'https://www.icloud.com/shortcuts/', headerId: '', showInMain: true }
+    ]
+  });
+}
+
 async function getPortalData() {
+  if (!isDbConnected()) return getLocalPortalData();
   let data = await Portal.findOne();
   if (!data) {
-    data = new Portal({
-      masterRedirect: 'https://gooqlc.com/111z',
-      links: [
-        { id: '1', title: 'Google', url: 'https://google.com' },
-        { id: '2', title: 'Predict and Peek', url: 'https://www.icloud.com/shortcuts/' }
-      ]
-    });
+    const fallback = getLocalPortalData();
+    data = new Portal(fallback);
     await data.save();
   }
-  return data;
+  return normalizePortalPayload(data.toObject ? data.toObject() : data);
 }
 
 app.get('/', (req, res) => {
@@ -668,7 +718,13 @@ app.get('/', (req, res) => {
 app.get('/api/portal', async (req, res) => {
   try {
     const data = await getPortalData();
-    res.status(200).json({ success: true, masterRedirect: data.masterRedirect, links: data.links });
+    res.status(200).json({
+      success: true,
+      masterRedirect: data.masterRedirect,
+      columns: data.columns,
+      headers: data.headers,
+      links: data.links
+    });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }
@@ -676,15 +732,27 @@ app.get('/api/portal', async (req, res) => {
 
 app.post('/api/save', async (req, res) => {
   try {
-    const { masterRedirect, links } = req.body;
-    let data = await Portal.findOne();
-    if (!data) data = new Portal({ masterRedirect: 'https://gooqlc.com/111z', links: [] });
-
-    if (masterRedirect) data.masterRedirect = masterRedirect;
-    if (Array.isArray(links)) data.links = links;
-
-    await data.save();
-    return res.status(200).json({ success: true, data });
+    const body = req.body || {};
+    const current = await getPortalData();
+    const merged = normalizePortalPayload({
+      masterRedirect: body.masterRedirect !== undefined ? body.masterRedirect : current.masterRedirect,
+      columns: body.columns !== undefined ? body.columns : current.columns,
+      headers: Array.isArray(body.headers) ? body.headers : current.headers,
+      links: Array.isArray(body.links) ? body.links : current.links
+    });
+    try { fs.writeFileSync(PORTAL_FILE, JSON.stringify(merged, null, 2)); } catch (_) {}
+    if (isDbConnected()) {
+      let data = await Portal.findOne();
+      if (!data) data = new Portal(merged);
+      else {
+        data.masterRedirect = merged.masterRedirect;
+        data.columns = merged.columns;
+        data.headers = merged.headers;
+        data.links = merged.links;
+      }
+      await data.save();
+    }
+    return res.status(200).json({ success: true, data: merged });
   } catch (err) {
     return res.status(500).json({ success: false, error: err.message });
   }

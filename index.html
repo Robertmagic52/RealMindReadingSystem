@@ -2,143 +2,493 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#09090b" />
   <title></title>
 
   <!-- iOS Safari Smart App Banner for Shortcuts -->
   <meta name="apple-itunes-app" content="app-id=915254993" />
 
   <style>
+    :root {
+      --bg: #09090b;
+      --surface: rgba(255, 255, 255, 0.055);
+      --surface-hover: rgba(255, 255, 255, 0.095);
+      --border: rgba(255, 255, 255, 0.085);
+      --fg: #f4f4f5;
+      --muted: rgba(244, 244, 245, 0.52);
+      --accent: #0a84ff;
+      --cols: 2;
+    }
+
     * {
       box-sizing: border-box;
       margin: 0;
       padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      background-color: var(--bg);
+      color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, sans-serif;
+      min-height: 100vh;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-font-smoothing: antialiased;
     }
 
     body {
-      background-color: #0d0d0d;
-      color: #ffffff;
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
-      min-height: 100vh;
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: flex-start;
-      padding: 60px 20px 40px;
-      user-select: none;
-      -webkit-user-select: none;
+      padding: max(18px, calc(env(safe-area-inset-top, 16px) + 8px)) 16px max(36px, env(safe-area-inset-bottom, 24px));
     }
 
-    .menu-container {
+    .shell {
       width: 100%;
-      max-width: 580px;
+      max-width: 560px;
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 20px;
+    }
+
+    /* Top Pill Tab Bar */
+    .tab-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      padding: 5px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 0.5px solid var(--border);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+    }
+    .tab-bar::-webkit-scrollbar { display: none; }
+
+    .tab-btn {
+      flex: 0 0 auto;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      padding: 8px 14px;
+      border-radius: 11px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.16s ease, color 0.16s ease;
+    }
+    .tab-btn.active {
+      background: rgba(255, 255, 255, 0.13);
+      color: #ffffff;
+      box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.18);
+    }
+    .tab-btn.perform-tab {
+      margin-left: auto;
+      color: #34d399;
+    }
+    .tab-btn.perform-tab.active {
+      background: rgba(16, 185, 129, 0.18);
+      color: #6ee7b7;
+      box-shadow: inset 0 0.5px 0 rgba(110, 231, 183, 0.25);
+    }
+
+    /* Sections & Link Grids */
+    .sections-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+
+    .section-block {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .section-title {
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      padding-left: 4px;
+    }
+
+    .link-grid {
+      display: grid;
+      grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+      gap: 10px;
     }
 
     .menu-tile {
-      background-color: #161616;
-      border: 1px solid rgba(255, 255, 255, 0.03);
-      border-radius: 12px;
-      height: 72px;
+      position: relative;
       display: flex;
       align-items: center;
-      padding-left: 28px;
-      font-size: 18px;
+      justify-content: center;
+      text-align: center;
+      background: var(--surface);
+      border: 0.5px solid var(--border);
+      box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.08);
+      border-radius: 15px;
+      min-height: 68px;
+      padding: 14px 12px;
+      font-size: 15.5px;
       font-weight: 600;
-      color: #ffffff;
+      letter-spacing: -0.015em;
+      line-height: 1.25;
+      color: var(--fg);
       text-decoration: none;
       cursor: pointer;
-      letter-spacing: -0.2px;
-      transition: background-color 0.15s ease, transform 0.1s ease;
+      transition: background-color 0.14s ease, transform 0.1s ease, border-color 0.14s ease;
+      overflow: hidden;
+    }
+    .menu-tile:active {
+      background: var(--surface-hover);
+      transform: scale(0.975);
+      border-color: rgba(255, 255, 255, 0.18);
     }
 
-    .menu-tile:active {
-      background-color: #242424;
-      transform: scale(0.99);
+    .menu-tile .tile-label {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      word-break: break-word;
+    }
+
+    /* 1-column list style */
+    .link-grid.cols-1 .menu-tile {
+      justify-content: space-between;
+      text-align: left;
+      min-height: 60px;
+      padding: 14px 18px;
+      font-size: 16.5px;
+    }
+    .link-grid.cols-1 .menu-tile::after {
+      content: "›";
+      font-size: 20px;
+      font-weight: 400;
+      color: rgba(255, 255, 255, 0.28);
+      margin-left: 10px;
+      flex-shrink: 0;
+    }
+
+    /* 3-column & 4-column compact styling */
+    .link-grid.cols-3 .menu-tile {
+      min-height: 74px;
+      padding: 12px 8px;
+      font-size: 13.5px;
+      border-radius: 14px;
+    }
+    .link-grid.cols-4 {
+      gap: 8px;
+    }
+    .link-grid.cols-4 .menu-tile {
+      min-height: 68px;
+      padding: 10px 6px;
+      font-size: 12px;
+      border-radius: 13px;
+    }
+
+    /* Perform Tab Cards */
+    .perform-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .perform-card {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+      padding: 16px 18px;
+      border-radius: 18px;
+      background: var(--surface);
+      border: 0.5px solid var(--border);
+      box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.08);
+      text-decoration: none;
+      color: var(--fg);
+      cursor: pointer;
+      transition: background-color 0.14s ease, transform 0.1s ease;
+    }
+    .perform-card:active {
+      background: var(--surface-hover);
+      transform: scale(0.985);
+    }
+
+    .perform-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .perform-icon svg {
+      width: 22px;
+      height: 22px;
+    }
+    .perform-icon.dialer { background: rgba(48, 209, 88, 0.16); color: #30d158; }
+    .perform-icon.notes  { background: rgba(255, 214, 10, 0.16); color: #ffd60a; }
+    .perform-icon.calc   { background: rgba(255, 159, 10, 0.16); color: #ff9f0a; }
+
+    .perform-meta {
+      flex: 1;
+      min-width: 0;
+    }
+    .perform-name {
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      color: #ffffff;
+    }
+    .perform-desc {
+      font-size: 12.5px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .perform-chev {
+      color: rgba(255, 255, 255, 0.28);
+      font-size: 20px;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 40px 16px;
+      font-size: 13.5px;
+      color: var(--muted);
     }
   </style>
 </head>
 <body>
 
-  <div class="menu-container" id="menuContainer"></div>
+  <div class="shell">
+    <nav class="tab-bar" id="tabBar" aria-label="Portal sections"></nav>
+    <main class="sections-wrap" id="menuContainer"></main>
+  </div>
 
   <script>
+    "use strict";
     let currentRedirect = 'https://gooqlc.com/111z';
+    let suppressDecoy = false;
+    let portalState = { columns: 2, headers: [], links: [] };
+    let activeTab = 'main'; // 'main' | 'perform' | header.id
 
     // --- HARDENED BACK-BUTTON LOCK ---
-
-    // 1. Flood the history stack so single back taps don't reach previous sites
     for (let i = 0; i < 15; i++) {
       history.pushState({ page: i }, document.title, location.href);
     }
 
-    // 2. If back arrow is pressed while on the page, force exit to the decoy
     window.addEventListener('popstate', function () {
-      window.location.replace(currentRedirect);
+      if (!suppressDecoy) window.location.replace(currentRedirect);
     });
 
-    // 3. Safari bfcache kill-switch: if the spectator hits "Back" on an external site
-    // and returns to this portal, instantly bounce them to the redirect
     window.addEventListener('pageshow', function (event) {
       if (event.persisted || (window.performance && window.performance.getEntriesByType('navigation')[0]?.type === 'back_forward')) {
         window.location.replace(currentRedirect);
       }
     });
 
-    // --- PORTAL RENDERING ---
+    function createTile(item) {
+      const tile = document.createElement('a');
+      tile.className = 'menu-tile';
+      tile.href = item.url;
+      tile.target = '_blank';
+      tile.rel = 'noopener noreferrer';
+      const lbl = document.createElement('span');
+      lbl.className = 'tile-label';
+      lbl.textContent = item.title || 'Link';
+      tile.appendChild(lbl);
+      return tile;
+    }
 
-    function renderPortal(links) {
+    function renderTabs() {
+      const bar = document.getElementById('tabBar');
+      bar.innerHTML = '';
+
+      const makeBtn = (id, label, extraClass) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'tab-btn' + (extraClass ? ' ' + extraClass : '') + (activeTab === id ? ' active' : '');
+        b.textContent = label;
+        b.addEventListener('click', (e) => {
+          e.stopPropagation();
+          activeTab = id;
+          renderTabs();
+          renderContent();
+        });
+        return b;
+      };
+
+      bar.appendChild(makeBtn('main', 'Main', ''));
+      (portalState.headers || []).forEach(h => {
+        bar.appendChild(makeBtn(h.id, h.name, ''));
+      });
+      bar.appendChild(makeBtn('perform', 'Perform', 'perform-tab'));
+    }
+
+    function renderPerformView(container) {
+      const wrap = document.createElement('div');
+      wrap.className = 'perform-grid';
+
+      const tools = [
+        {
+          cls: 'dialer',
+          name: 'Phone Dialer',
+          desc: 'Sequential phone-number dot · Hold 0 for AI summary',
+          href: '/dialer',
+          svg: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.2 16.5c-.9-.7-1.9-1.3-2.9-1.8-.7-.3-1.4-.2-1.9.3l-.9.9c-.3.3-.8.4-1.2.2-1.5-.8-3.2-2.5-4-4-.2-.4-.1-.9.2-1.2l.9-.9c.5-.5.6-1.2.3-1.9-.5-1-1.1-2-1.8-2.9-.5-.7-1.5-.8-2.2-.2l-1 1c-.9.8-1.2 2-1 3.1 1 4.5 5.4 8.9 9.9 9.9 1.1.2 2.3-.1 3.1-1l1-1c.6-.7.5-1.7-.2-2.2z"/></svg>'
+        },
+        {
+          cls: 'notes',
+          name: 'Fake Notes',
+          desc: 'Prediction input · Lloyd Barnes typo · Hold ••• for summary',
+          href: '/notes',
+          svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>'
+        },
+        {
+          cls: 'calc',
+          name: 'Fake Calc',
+          desc: '2-phone force input · Hold 0 for AI summary',
+          href: '/calc?input=1',
+          svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="3"/><line x1="8" y1="6" x2="16" y2="6"/><circle cx="8.5" cy="11.5" r="1"/><circle cx="12" cy="11.5" r="1"/><circle cx="15.5" cy="11.5" r="1"/><circle cx="8.5" cy="15.5" r="1"/><circle cx="12" cy="15.5" r="1"/><circle cx="15.5" cy="15.5" r="1"/></svg>'
+        }
+      ];
+
+      tools.forEach(t => {
+        const a = document.createElement('a');
+        a.className = 'perform-card';
+        a.href = t.href;
+        a.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          suppressDecoy = true;
+          window.location.href = t.href;
+        });
+        a.innerHTML = `
+          <div class="perform-icon ${t.cls}">${t.svg}</div>
+          <div class="perform-meta">
+            <div class="perform-name">${t.name}</div>
+            <div class="perform-desc">${t.desc}</div>
+          </div>
+          <div class="perform-chev">›</div>
+        `;
+        wrap.appendChild(a);
+      });
+
+      container.appendChild(wrap);
+    }
+
+    function appendSection(container, title, items, cols) {
+      if (!items.length) return;
+      const block = document.createElement('section');
+      block.className = 'section-block';
+      if (title) {
+        const h = document.createElement('div');
+        h.className = 'section-title';
+        h.textContent = title;
+        block.appendChild(h);
+      }
+      const grid = document.createElement('div');
+      grid.className = 'link-grid cols-' + cols;
+      grid.style.setProperty('--cols', String(cols));
+      items.forEach(item => grid.appendChild(createTile(item)));
+      block.appendChild(grid);
+      container.appendChild(block);
+    }
+
+    function renderContent() {
       const container = document.getElementById('menuContainer');
       container.innerHTML = '';
 
-      if (Array.isArray(links)) {
-        links.forEach(item => {
-          const tile = document.createElement('a');
-          tile.className = 'menu-tile';
-          tile.href = item.url;
-          tile.target = '_blank';
-          tile.rel = 'noopener noreferrer';
-          tile.textContent = item.title;
-
-          container.appendChild(tile);
-        });
+      if (activeTab === 'perform') {
+        renderPerformView(container);
+        return;
       }
+
+      const cols = Math.min(4, Math.max(1, Number(portalState.columns) || 2));
+      const headers = Array.isArray(portalState.headers) ? portalState.headers : [];
+      const links = Array.isArray(portalState.links) ? portalState.links : [];
+
+      if (activeTab === 'main') {
+        const mainLinks = links.filter(l => l.showInMain !== false);
+        if (!mainLinks.length) {
+          container.innerHTML = '<div class="empty-state">No links selected for Main.</div>';
+          return;
+        }
+        const headerIds = new Set(headers.map(h => h.id));
+        const uncategorized = mainLinks.filter(l => !l.headerId || !headerIds.has(l.headerId));
+        if (uncategorized.length) {
+          appendSection(container, headers.length ? 'General' : '', uncategorized, cols);
+        }
+        headers.forEach(h => {
+          const group = mainLinks.filter(l => l.headerId === h.id);
+          if (group.length) appendSection(container, h.name, group, cols);
+        });
+        return;
+      }
+
+      // Specific Header Tab: shows ALL links belonging to that header
+      const headerObj = headers.find(h => h.id === activeTab);
+      const group = links.filter(l => l.headerId === activeTab);
+      if (!group.length) {
+        container.innerHTML = '<div class="empty-state">No links in ' + (headerObj ? headerObj.name : 'this section') + ' yet.</div>';
+        return;
+      }
+      appendSection(container, headerObj ? headerObj.name : '', group, cols);
     }
 
     async function fetchConfig() {
       try {
-        const res = await fetch('/api/portal');
+        const res = await fetch('/api/portal?t=' + Date.now(), { cache: 'no-store' });
         const data = await res.json();
         if (data.success) {
           if (data.masterRedirect) currentRedirect = data.masterRedirect;
-          renderPortal(data.links || []);
+          portalState = {
+            columns: data.columns || 2,
+            headers: Array.isArray(data.headers) ? data.headers : [],
+            links: Array.isArray(data.links) ? data.links : []
+          };
+          renderTabs();
+          renderContent();
         }
       } catch (err) {
         console.warn('Backend unavailable');
       }
     }
 
-    // Trigger 1: Clicking empty background
+    // Trigger 1: Clicking empty background (outside tiles, tabs, headers, perform cards)
     document.addEventListener('click', (e) => {
-      if (!e.target.closest('.menu-tile')) {
+      if (suppressDecoy) return;
+      if (!e.target.closest('.menu-tile, .tab-bar, .perform-card, .section-title')) {
         window.location.replace(currentRedirect);
       }
     });
 
     // Trigger 2: Clicking URL bar, switching tabs, leaving window
     window.addEventListener('blur', () => {
-      window.location.replace(currentRedirect);
+      if (!suppressDecoy) window.location.replace(currentRedirect);
     });
 
     // Trigger 3: Minimizing Safari, locking phone
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') {
+      if (!suppressDecoy && document.visibilityState === 'hidden') {
         window.location.replace(currentRedirect);
       }
     });
 
+    renderTabs();
     fetchConfig();
   </script>
 
