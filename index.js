@@ -125,6 +125,7 @@ const calcConfigSchema = new mongoose.Schema({
   key: { type: String, unique: true, default: 'default' },
   shortcutUrl: { type: String, default: '' },
   autoOpen: { type: Boolean, default: true },
+  predType: { type: String, default: 'google_maps' },
   notesShortcutName: { type: String, default: 'Enigma Note' },
   forceSource: { type: String, default: 'datetime' },
   forceMode: { type: String, default: 'diff' },
@@ -940,6 +941,7 @@ function normalizeKeyRedirects(raw) {
 }
 
 const VALID_FORCE_SOURCES = new Set(['datetime', 'fixed', 'phone', 'reversePhone', 'dob']);
+const VALID_PRED_TYPES = new Set(['google_maps', 'apple_maps', 'safari_search', 'url']);
 
 function readLocalCalcConfig() {
   try {
@@ -947,6 +949,7 @@ function readLocalCalcConfig() {
       const parsed = JSON.parse(fs.readFileSync(CALC_CFG_FILE, 'utf8'));
       if (parsed && typeof parsed === 'object') {
         parsed.keyRedirects = normalizeKeyRedirects(parsed.keyRedirects);
+        parsed.predType = VALID_PRED_TYPES.has(parsed.predType) ? parsed.predType : 'google_maps';
         return parsed;
       }
     }
@@ -954,6 +957,7 @@ function readLocalCalcConfig() {
   return {
     shortcutUrl: '',
     autoOpen: true,
+    predType: 'google_maps',
     notesShortcutName: 'Enigma Note',
     forceSource: 'datetime',
     forceMode: 'diff',
@@ -995,6 +999,7 @@ async function getCalcConfig() {
         return {
           shortcutUrl: typeof doc.shortcutUrl === 'string' ? doc.shortcutUrl : local.shortcutUrl,
           autoOpen: typeof doc.autoOpen === 'boolean' ? doc.autoOpen : local.autoOpen,
+          predType: VALID_PRED_TYPES.has(doc.predType) ? doc.predType : (local.predType || 'google_maps'),
           notesShortcutName: (typeof doc.notesShortcutName === 'string' && doc.notesShortcutName.trim())
             ? doc.notesShortcutName.trim()
             : (local.notesShortcutName || 'Enigma Note'),
@@ -1016,6 +1021,7 @@ async function saveCalcConfig(nextCfg) {
   const clean = {
     shortcutUrl: String(nextCfg.shortcutUrl || '').trim(),
     autoOpen: nextCfg.autoOpen !== false,
+    predType: VALID_PRED_TYPES.has(nextCfg.predType) ? nextCfg.predType : 'google_maps',
     notesShortcutName: String(nextCfg.notesShortcutName || '').trim() || 'Enigma Note',
     forceSource: VALID_FORCE_SOURCES.has(nextCfg.forceSource) ? nextCfg.forceSource : 'datetime',
     forceMode: nextCfg.forceMode === 'match' ? 'match' : 'diff',
@@ -1056,6 +1062,7 @@ app.post('/api/calc/config', async (req, res) => {
     const saved = await saveCalcConfig({
       shortcutUrl: b.shortcutUrl !== undefined ? b.shortcutUrl : cur.shortcutUrl,
       autoOpen: typeof b.autoOpen === 'boolean' ? b.autoOpen : cur.autoOpen,
+      predType: b.predType !== undefined ? b.predType : cur.predType,
       notesShortcutName: b.notesShortcutName !== undefined ? b.notesShortcutName : cur.notesShortcutName,
       forceSource: b.forceSource !== undefined ? b.forceSource : cur.forceSource,
       forceMode: b.forceMode !== undefined ? b.forceMode : cur.forceMode,

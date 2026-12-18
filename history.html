@@ -179,13 +179,12 @@
         <div class="bg-black/30 border border-white/10 rounded-xl p-4 space-y-3">
           <label class="text-xs font-semibold text-slate-400 uppercase tracking-wider block">Send Live Prediction (Opens Immediately)</label>
           <div class="flex flex-wrap gap-2" id="calc-pred-types">
-            <button type="button" data-ptype="google_maps" onclick="selectCalcPredType('google_maps')" class="calc-ptype-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white">Google Maps</button>
-            <button type="button" data-ptype="apple_maps" onclick="selectCalcPredType('apple_maps')" class="calc-ptype-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-white/5 text-slate-300">Apple Maps</button>
-            <button type="button" data-ptype="notes" onclick="selectCalcPredType('notes')" class="calc-ptype-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-white/5 text-slate-300">Apple Notes</button>
-            <button type="button" data-ptype="safari_search" onclick="selectCalcPredType('safari_search')" class="calc-ptype-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-white/5 text-slate-300">Google Search</button>
-            <button type="button" data-ptype="url" onclick="selectCalcPredType('url')" class="calc-ptype-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-white/5 text-slate-300">Custom URL</button>
+            <button type="button" data-ptype="google_maps" onclick="selectCalcPredType('google_maps', true)" class="calc-ptype-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white">Google Maps</button>
+            <button type="button" data-ptype="apple_maps" onclick="selectCalcPredType('apple_maps', true)" class="calc-ptype-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-white/5 text-slate-300">Apple Maps</button>
+            <button type="button" data-ptype="safari_search" onclick="selectCalcPredType('safari_search', true)" class="calc-ptype-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-white/5 text-slate-300">Google Search</button>
+            <button type="button" data-ptype="url" onclick="selectCalcPredType('url', true)" class="calc-ptype-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-white/5 text-slate-300">Custom URL</button>
           </div>
-          <input type="text" id="calc-pred-value" placeholder="Location, word, note text, or URL..." class="w-full bg-black/50 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-slate-200 focus:outline-none focus:border-indigo-500/50 transition">
+          <input type="text" id="calc-pred-value" placeholder="Location, search term, or URL..." class="w-full bg-black/50 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-slate-200 focus:outline-none focus:border-indigo-500/50 transition">
           <button id="btn-send-calc-pred" onclick="sendCalcPrediction(this)" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl py-3.5 transition active:scale-[0.98]">
             Send Prediction Now
           </button>
@@ -237,12 +236,8 @@
           </div>
           <label class="flex items-center justify-between text-xs text-slate-300 cursor-pointer">
             <span>Auto-open in Safari the moment /calc opens</span>
-            <input type="checkbox" id="calc-auto-open" checked class="w-4 h-4 accent-indigo-500">
+            <input type="checkbox" id="calc-auto-open" checked onchange="saveCalcClipConfig(document.getElementById('btn-save-calc-cfg'))" class="w-4 h-4 accent-indigo-500">
           </label>
-          <div>
-            <label class="text-[11px] text-slate-400 block mb-1">Apple Notes Shortcut Name (for Notes predictions)</label>
-            <input type="text" id="calc-notes-shortcut-name" placeholder="Enigma Note" class="w-full bg-black/50 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-slate-200 focus:outline-none focus:border-indigo-500/50 transition">
-          </div>
           <button id="btn-save-calc-cfg" onclick="saveCalcClipConfig(this)" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl py-3.5 transition active:scale-[0.98]">
             Save Calc Clip Settings
           </button>
@@ -1426,15 +1421,17 @@
       } catch (_) {}
     }
 
-    function selectCalcPredType(type) {
-      selectedCalcPredType = type;
-      try { localStorage.setItem('psp_calc_pred_type', type); } catch (_) {}
+    function selectCalcPredType(type, shouldSave) {
+      const valid = ['google_maps', 'apple_maps', 'safari_search', 'url'];
+      selectedCalcPredType = valid.includes(type) ? type : 'google_maps';
+      try { localStorage.setItem('psp_calc_pred_type', selectedCalcPredType); } catch (_) {}
       document.querySelectorAll('.calc-ptype-btn').forEach(btn => {
-        const active = btn.getAttribute('data-ptype') === type;
+        const active = btn.getAttribute('data-ptype') === selectedCalcPredType;
         btn.className = active
           ? 'calc-ptype-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white'
           : 'calc-ptype-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-white/5 text-slate-300';
       });
+      if (shouldSave) saveCalcClipConfig(document.getElementById('btn-save-calc-cfg'));
     }
 
     function copyCalcClipUrl(btn) {
@@ -1458,16 +1455,15 @@
         if (data && data.ok) {
           const scEl = document.getElementById('calc-shortcut-url');
           const aoEl = document.getElementById('calc-auto-open');
-          const nsEl = document.getElementById('calc-notes-shortcut-name');
           const fxEl = document.getElementById('calc-force-fixed');
           const ofEl = document.getElementById('calc-force-offset');
           if (scEl) scEl.value = data.shortcutUrl || '';
           if (aoEl) aoEl.checked = data.autoOpen !== false;
-          if (nsEl) nsEl.value = data.notesShortcutName || 'Enigma Note';
           if (fxEl) fxEl.value = data.forceFixed || '6417118';
           if (ofEl) ofEl.value = String(data.forceOffset || 0);
-          setCalcForceSource(data.forceSource || 'datetime');
-          setCalcForceMode(data.forceMode || 'diff');
+          selectCalcPredType(data.predType || localStorage.getItem('psp_calc_pred_type') || 'google_maps', false);
+          setCalcForceSource(data.forceSource || 'datetime', false);
+          setCalcForceMode(data.forceMode || 'diff', false);
           calcKeyRedirects = (data.keyRedirects && typeof data.keyRedirects === 'object') ? data.keyRedirects : {};
           renderCalcKeyRedirects();
         }
@@ -1502,13 +1498,12 @@
     }
 
     async function saveCalcClipConfig(btn) {
-      const shortcutUrl = document.getElementById('calc-shortcut-url').value.trim();
-      const autoOpen = document.getElementById('calc-auto-open').checked;
-      const notesShortcutName = document.getElementById('calc-notes-shortcut-name').value.trim() || 'Enigma Note';
+      const shortcutUrl = (document.getElementById('calc-shortcut-url')?.value || '').trim();
+      const autoOpen = document.getElementById('calc-auto-open') ? document.getElementById('calc-auto-open').checked : true;
       const forceFixed = (document.getElementById('calc-force-fixed')?.value || '6417118').trim();
       const forceOffset = Number(document.getElementById('calc-force-offset')?.value) || 0;
       const keyRedirects = collectCalcKeyRedirects();
-      const payload = { shortcutUrl, autoOpen, notesShortcutName, forceSource: calcForceSource, forceMode: calcForceMode, forceFixed, forceOffset, keyRedirects };
+      const payload = { shortcutUrl, autoOpen, predType: selectedCalcPredType, forceSource: calcForceSource, forceMode: calcForceMode, forceFixed, forceOffset, keyRedirects };
       const orig = btn ? btn.innerText : '';
       if (btn) { btn.innerText = 'Saving...'; btn.disabled = true; }
       try {
@@ -1581,6 +1576,7 @@
     // Init
     initCalcBtHost();
     loadAllData();
+    loadCalcClipData();
   </script>
 </body>
 </html>

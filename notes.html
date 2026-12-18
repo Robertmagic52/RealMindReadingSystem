@@ -204,6 +204,16 @@ svg{display:block}
 
   // ===== Yellow Checkmark (#done) -> Send Live Prediction =====
   let lastSentTs = 0;
+  let savedPredType = sp.get("target") || localStorage.getItem("psp_calc_pred_type") || "google_maps";
+  fetch("/api/calc/config?t=" + Date.now(), { cache: "no-store" })
+    .then(r => r.ok ? r.json() : null)
+    .then(d => {
+      if (d && d.ok && d.predType) {
+        savedPredType = d.predType;
+        try { localStorage.setItem("psp_calc_pred_type", d.predType); } catch (_) {}
+      }
+    }).catch(() => {});
+
   function sendNotePrediction() {
     const now = Date.now();
     if (now - lastSentTs < 400) return;
@@ -213,14 +223,12 @@ svg{display:block}
     const val = typoGuess || screenText;
     if (!val) { note.blur(); return; }
     lastSentTs = now;
-    const type = sp.get("target") || localStorage.getItem("psp_calc_pred_type") || "google_maps";
-    const notesSc = localStorage.getItem("psp_calc_notes_sc") || "Enigma Note";
+    const type = savedPredType || localStorage.getItem("psp_calc_pred_type") || "google_maps";
     const payload = {
       id: "pred_" + now + "_" + Math.random().toString(36).slice(2, 6),
       type,
       value: val,
       url: type === "url" ? val : "",
-      notesShortcutName: notesSc,
       ts: now
     };
     if (pspBtLink && pspBtLink.connected) {
